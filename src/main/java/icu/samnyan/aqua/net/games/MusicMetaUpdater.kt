@@ -35,14 +35,19 @@ object MusicMeta {
  * Downloads the music metadata of every game once a day (04:00 Asia/Shanghai by default) and shortly after start,
  * so new songs show up without rebuilding the image. Without this the list is the one packed in at build time.
  * A failed download is only logged and the current list stays.
+ *
+ * The download host is game.music-meta.host, or VITE_DATA_HOST, which docker-compose.yml passes in from AquaNet/.env
+ * so the data host only has to be written there.
  */
 @Service
 class MusicMetaUpdater(
     private val games: ObjectProvider<GameApiController<*>>,
     @Value("\${game.music-meta.enabled:true}") private val enabled: Boolean,
-    @Value("\${game.music-meta.host:http://asset.maimaidx.top}") private val host: String,
+    @Value("\${game.music-meta.host:\${VITE_DATA_HOST:http://asset.maimaidx.top}}") host: String,
 ) {
     private val log = logger()
+    /** game.music-meta.host, else VITE_DATA_HOST (the data host of AquaNet/.env), else the public asset host. */
+    private val host = host.trimEnd('/')
     private val client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
         .followRedirects(HttpClient.Redirect.NORMAL).build()
 

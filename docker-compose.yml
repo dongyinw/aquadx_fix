@@ -7,6 +7,10 @@ services:
       - "8443:8443"
       - "22345:22345"
     restart: on-failure:3
+    # VITE_DATA_HOST of the AquaNet/.env is also where the server downloads the music list from
+    env_file:
+      - path: ./AquaNet/.env
+        required: false
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - SPRING_DATASOURCE_URL=jdbc:mariadb://db:3306/main
