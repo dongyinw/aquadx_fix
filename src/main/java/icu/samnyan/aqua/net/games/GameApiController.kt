@@ -20,8 +20,23 @@ import kotlin.jvm.optionals.getOrNull
 import kotlin.reflect.KClass
 
 abstract class GameApiController<T : IUserData>(val name: String, userDataClass: KClass<T>) {
-    val musicMapping = resJson<Map<String, GenericMusicMeta>>("/meta/$name/music.json")
-        ?.mapKeys { it.key.toInt() } ?: emptyMap()
+    /**
+     * Music metadata. Starts from the copy refreshed into data/meta (see [MusicMetaUpdater]) when there is one,
+     * otherwise from the copy packed into the jar, and is replaced whenever the updater downloads a newer one.
+     */
+    @Volatile var musicMapping: Map<Int, GenericMusicMeta> = loadMusicMapping()
+        private set
+
+    private fun loadMusicMapping(): Map<Int, GenericMusicMeta> {
+        val local = MusicMeta.localFile(name)
+        if (local.isFile) {
+            runCatching { MusicMeta.parse(local.readText()) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        return resJson<Map<String, GenericMusicMeta>>("/meta/$name/music.json")
+            ?.mapKeys { it.key.toInt() } ?: emptyMap()
+    }
+
+    fun replaceMusicMapping(next: Map<Int, GenericMusicMeta>) { musicMapping = next }
     val logger = LoggerFactory.getLogger(javaClass)
 
     val itemMapping = resJson<Map<String, Map<String, GenericItemMeta>>>("/meta/$name/items.json") ?: emptyMap()
