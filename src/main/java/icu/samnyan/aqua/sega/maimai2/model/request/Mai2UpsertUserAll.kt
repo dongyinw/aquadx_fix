@@ -24,6 +24,8 @@ class Mai2UserAll {
     var userCourseList: List<Mai2UserCourse>? = null
     var userFriendSeasonRankingList: List<Mai2UserFriendSeasonRanking>? = null
     var userCirclePointDataList: List<Mai2CirclePointUpload>? = null
+    var userCircleData: Mai2CircleDataUpload? = null
+    var userCircleChallengeList: List<Mai2CircleChallengeUpload>? = null
     var userChargeList: List<Mai2UserCharge>? = null
     var userFavoriteList: List<Mai2UserFavorite>? = null
     var userActivityList: List<Mai2UserActivity>? = null
@@ -46,6 +48,21 @@ class Mai2UserAll {
 class Mai2CirclePointUpload {
     var circleId: Long = 0
     var point: Int? = null
+    var aggrDate: String? = null
+    var rewardGet: Boolean? = null
+}
+
+class Mai2CircleDataUpload {
+    var lastLoginDate: String? = null
+    var lastMapBonusDate: String? = null
+}
+
+class Mai2CircleChallengeUpload {
+    var circleId: Long = 0
+    var updateDate: String? = null
+    var achievement: Int? = null
+    var musicId: Int? = null
+    var rewardGet: Boolean? = null
 }
 
 class Mai2UserFavoriteItem {

@@ -9,7 +9,7 @@ import icu.samnyan.aqua.net.FeatureSwitches
 import icu.samnyan.aqua.sega.general.BaseHandler
 import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.general.service.CardService
-import icu.samnyan.aqua.net.games.mai2.circle.Mai2CircleMemberRepo
+import icu.samnyan.aqua.net.games.mai2.circle.Mai2CircleService
 import icu.samnyan.aqua.sega.maimai2.Mai2GhostSeeder
 import icu.samnyan.aqua.sega.maimai2.Mai2VsGhost
 import icu.samnyan.aqua.sega.maimai2.handler.UploadUserPlaylogHandler.Companion.playBacklog
@@ -30,7 +30,7 @@ class UpsertUserAllHandler(
     val mapper: BasicMapper,
     val cardService: CardService,
     val repos: Mai2Repos,
-    val circleMembers: Mai2CircleMemberRepo,
+    val circles: Mai2CircleService,
     val features: FeatureSwitches,
     val ghostSeeder: Mai2GhostSeeder,
 ) : BaseHandler {
@@ -73,13 +73,9 @@ class UpsertUserAllHandler(
 
         })
 
-        req.userCirclePointDataList?.let { points ->
-            val member = circleMembers.findByAimeExtId(userId)
-            val point = points.lastOrNull { it.circleId == member?.circleId && (it.point ?: -1) >= 0 }?.point
-            if (member != null && point != null) {
-                member.point = point
-                circleMembers.save(member)
-            }
+        // Circle points, the circle challenge and the map bonus date of this credit.
+        if (req.userCirclePointDataList != null || req.userCircleData != null || req.userCircleChallengeList != null) {
+            circles.applyUpload(userId, req.userCirclePointDataList, req.userCircleData, req.userCircleChallengeList)
         }
 
         // If the user was previously migrated to Minato, saving would mark them "migrated and then cleared".

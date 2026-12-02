@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "../components/ui/Icon.svelte";
-  import { CIRCLE, USER } from "../libs/sdk";
+  import { CIRCLE, DATA, USER } from "../libs/sdk";
   import type { MikuNetUser } from "../libs/generalTypes";
   import PageHeader from "../components/ui/PageHeader.svelte";
   import EmptyState from "../components/ui/EmptyState.svelte";
@@ -21,6 +21,7 @@
     isAllowAnyoneJoin: boolean;
     comment: string;
     memberCount?: number;
+    circlePoint?: number;
   };
   type Member = {
     userCode: string;
@@ -56,7 +57,14 @@
   let currentCircle: CircleItem | null | undefined;
   let isOwner = false;
 
+  // Circle classes in the order the game numbers them.
+  const CLASS_NAMES = ["白", "绿", "黄", "红", "紫", "铜", "银", "金", "彩虹"];
+  const CLASS_COLORS = ["#9aa0a6", "#34a853", "#e6b800", "#e53935", "#8e44ad", "#b0743c", "#9fa8b0", "#d4a017", "#e040fb"];
+  let musicNames: Record<string, string> = {};
+  let challenge: any = null;
+
   const unwrap = <T,>(value: any): T => value?.data ?? value;
+  $: challenge = circleInfo?.circleChallenge ?? null;
   $: currentCircle = circleInfo?.joinedCircle as CircleItem | null | undefined;
   $: isOwner = !!circleInfo?.isCircleOwner;
 
@@ -87,6 +95,9 @@
       ]);
       const info = unwrap<any>(infoResult);
       circleInfo = info;
+      if (info?.circleChallenge && !Object.keys(musicNames).length) {
+        DATA.allMusic("mai2").then(all => { musicNames = Object.fromEntries(Object.entries(all).map(([id, m]: [string, any]) => [id, m.name])); }).catch(() => {});
+      }
       const publicData = unwrap<PageResult<CircleItem>>(listResult);
       publicCircles = publicData.content ?? [];
       publicTotal = publicData.totalElements ?? 0;
@@ -232,6 +243,7 @@
           <span class="circle-mark large"><Icon icon="solar:users-group-rounded-bold-duotone" /></span>
           <div class="joined-copy">
             <span class="badge primary">{isOwner ? "我是团长" : "当前圈子"}</span>
+            <span class="badge class-badge" style="--class-color: {CLASS_COLORS[currentCircle.circleClass] ?? CLASS_COLORS[0]}">阶级 · {CLASS_NAMES[currentCircle.circleClass] ?? CLASS_NAMES[0]}</span>
             <h2>{currentCircle.circleName}</h2>
             <p>{currentCircle.comment || "这个圈子还没有简介。"}</p>
           </div>
@@ -239,8 +251,20 @@
         <dl class="joined-stats">
           <div><dt>成员</dt><dd class="num">{memberTotal || currentCircle.memberCount || 1}</dd></div>
           <div><dt>我的点数</dt><dd class="num">{circleInfo.userCirclePointData?.point ?? 0}<small> pt</small></dd></div>
+          <div><dt>圈子本月点数</dt><dd class="num">{currentCircle.circlePoint ?? 0}<small> pt</small></dd></div>
           <div><dt>上月排名</dt><dd class="num">#{circleInfo.userCirclePointRankingResult?.lastMonthCircleRank || "—"}</dd></div>
         </dl>
+        {#if challenge}
+          <div class="challenge" aria-label="圈子挑战">
+            <div class="challenge-head">
+              <strong>圈子挑战</strong>
+              <span>{musicNames[String(challenge.musicId)] ?? `曲目 #${challenge.musicId}`}</span>
+              <span class="num">{challenge.completed ? "已完成" : `${Math.round(challenge.achievement / 10000)}% / ${Math.round(challenge.target / 10000)}%`}</span>
+            </div>
+            <div class="challenge-bar"><span style="width: {Math.min(100, challenge.achievement / (challenge.target / 100))}%"></span></div>
+            <small>我的贡献 {Math.round(challenge.userAchievement / 10000)}% · 开始于 {challenge.updateDate.slice(0, 10)}，每 14 天换一首</small>
+          </div>
+        {/if}
         <div class="joined-actions">
           {#if currentCircle.circleCode}
             <button class="code-chip" type="button" on:click={copyCode} title="复制圈子代码" aria-label="复制圈子代码 {currentCircle.circleCode}">
@@ -429,9 +453,43 @@
       white-space: pre-wrap
       overflow-wrap: anywhere
 
+  .class-badge
+    background: color-mix(in srgb, var(--class-color) 18%, transparent)
+    color: var(--class-color)
+
+  .challenge
+    display: grid
+    gap: 6px
+    padding: 12px 14px
+    border-radius: var(--radius)
+    background: var(--surface)
+
+    .challenge-head
+      display: flex
+      flex-wrap: wrap
+      align-items: baseline
+      gap: 4px 12px
+
+      .num
+        margin-left: auto
+
+    .challenge-bar
+      height: 8px
+      border-radius: 4px
+      overflow: hidden
+      background: var(--border)
+
+      span
+        display: block
+        height: 100%
+        background: var(--accent, #4f8cff)
+
+    small
+      color: var(--text-2)
+
   .joined-stats
     display: grid
-    grid-template-columns: repeat(3, minmax(0, 1fr))
+    grid-template-columns: repeat(4, minmax(0, 1fr))
     gap: 12px
     margin: 0
 

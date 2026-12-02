@@ -5,6 +5,9 @@ import icu.samnyan.aqua.net.db.AquaNetUser
 import icu.samnyan.aqua.net.db.AquaUserServices
 import icu.samnyan.aqua.sega.general.model.Card
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
+import icu.samnyan.aqua.sega.maimai2.model.request.Mai2CircleChallengeUpload
+import icu.samnyan.aqua.sega.maimai2.model.request.Mai2CircleDataUpload
+import icu.samnyan.aqua.sega.maimai2.model.request.Mai2CirclePointUpload
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
@@ -65,8 +68,32 @@ class Mai2CircleMemberEntity(
     var joinedAt: LocalDateTime = LocalDateTime.now(),
     @Column(name = "last_login_date", nullable = false, length = 19)
     var lastLoginDate: String = "",
+    /** Points of the running month, see [point_month]; the cabinet adds to it and uploads the new sum. */
     @Column(nullable = false)
     var point: Int = 0,
+    /** The month [point] belongs to, as a month key. Empty only for rows from before months were tracked. */
+    @Column(name = "point_month", nullable = false, length = 19)
+    var pointMonth: String = "",
+    /** The player's points of the month that was settled last, and which month that was. */
+    @Column(name = "last_point", nullable = false)
+    var lastPoint: Int = 0,
+    @Column(name = "last_point_month", nullable = false, length = 19)
+    var lastPointMonth: String = "",
+    /** The month whose result screen and rewards the player has already got. */
+    @Column(name = "reward_month", nullable = false, length = 19)
+    var rewardMonth: String = "",
+    @Column(name = "last_map_bonus_date", nullable = false, length = 19)
+    var lastMapBonusDate: String = "",
+    /** The player's share of the circle challenge: start of the challenge it counts for, achievement and reward flag. */
+    @Column(name = "challenge_date", nullable = false, length = 19)
+    var challengeDate: String = "",
+    @Column(name = "challenge_achievement", nullable = false)
+    var challengeAchievement: Int = 0,
+    @Column(name = "challenge_reward_get", nullable = false)
+    var challengeRewardGet: Boolean = false,
+    /** The song the player proposed for the next challenge after their last credit. */
+    @Column(name = "challenge_candidate", nullable = false)
+    var challengeCandidate: Int = 0,
 )
 
 @Entity
@@ -95,6 +122,10 @@ interface Mai2CircleMemberRepo : JpaRepository<Mai2CircleMemberEntity, Long> {
     fun findByCircleId(circleId: Long, pageable: org.springframework.data.domain.Pageable): org.springframework.data.domain.Page<Mai2CircleMemberEntity>
     fun findByCircleIdOrderByPointDescJoinedAtAsc(circleId: Long): List<Mai2CircleMemberEntity>
     fun countByCircleId(circleId: Long): Long
+    fun findAllByCircleId(circleId: Long): List<Mai2CircleMemberEntity>
+    fun findByPointMonth(pointMonth: String): List<Mai2CircleMemberEntity>
+    @Query("select min(m.pointMonth) from Mai2CircleMemberEntity m where m.pointMonth <> '' and m.pointMonth < :current")
+    fun oldestPendingMonth(@Param("current") current: String): String?
     @Transactional fun deleteByCircleIdAndAimeExtId(circleId: Long, aimeExtId: Long)
 }
 
@@ -132,6 +163,9 @@ class Mai2CircleService(
     private val circles: Mai2CircleRepo,
     private val members: Mai2CircleMemberRepo,
     private val requests: Mai2CircleJoinRequestRepo,
+    private val results: Mai2CircleResultRepo,
+    private val challenges: Mai2CircleChallengeRepo,
+    private val season: Mai2CircleSeasonService,
 ) {
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
@@ -162,6 +196,7 @@ class Mai2CircleService(
         "comment" to circle.comment,
         "isAllowAnyoneJoin" to circle.isAllowAnyoneJoin,
         "memberCount" to members.countByCircleId(circle.id),
+        "circlePoint" to season.currentTotal(circle.id),
     )
 
     private fun memberView(member: Mai2CircleMemberEntity, ownerExtId: Long = 0): Map<String, Any?> {
@@ -202,17 +237,25 @@ class Mai2CircleService(
 
     @Transactional
     suspend fun userCircleInfo(token: String, aimeId: String): Map<String, Any?> = withPlayer(token, aimeId) { card, _, userName ->
+        season.ensureSettled()
         val member = members.findByAimeExtId(card.extId)
         val circle = member?.let { circles.findById(it.circleId).orElse(null) }
-        val ordered = circle?.let { members.findByCircleIdOrderByPointDescJoinedAtAsc(it.id) }.orEmpty()
-        val rank = if ((member?.point ?: 0) > 0) ordered.indexOfFirst { it.aimeExtId == card.extId }.let { if (it < 0) 0 else it + 1 } else 0
+        val challenge = circle?.let(season::challengeOf)
+        val challengeView = if (circle != null && member != null && challenge != null) mapOf(
+            "musicId" to challenge.musicId,
+            "updateDate" to challenge.updateDate,
+            "achievement" to season.challengeTotal(circle.id, challenge),
+            "target" to Mai2CircleRules.CHALLENGE_TARGET,
+            "userAchievement" to if (member.challengeDate == challenge.updateDate) member.challengeAchievement else 0,
+            "completed" to challenge.rewardStatus,
+        ) else null
         mapOf(
             "joinedCircle" to circle?.let(::circleView),
-            "circleChallenge" to null,
+            "circleChallenge" to challengeView,
             "userCircleData" to member?.let { mapOf("id" to it.id, "circleId" to it.circleId, "lastLoginDate" to it.lastLoginDate) },
-            "userCirclePointData" to member?.let { mapOf("id" to it.id, "circleId" to it.circleId, "userName" to userName, "aggrDate" to "", "point" to it.point, "recordDate" to it.lastLoginDate, "rewardGet" to false) },
-            "userCirclePointRankingResult" to circle?.let { mapOf("id" to it.id, "circleId" to it.id, "aggrDate" to "", "circleName" to it.circleName, "lastMonthCircleRank" to rank, "lastMonthPoint" to member.point) },
-            "userCircleChallenge" to null,
+            "userCirclePointData" to member?.let { mapOf("id" to it.id, "circleId" to it.circleId, "userName" to userName, "aggrDate" to season.currentMonth(), "point" to it.point, "recordDate" to it.lastLoginDate, "rewardGet" to false) },
+            "userCirclePointRankingResult" to if (circle != null && member != null) gameUserCirclePointRanking(card.extId) else null,
+            "userCircleChallenge" to challengeView,
             "isCircleOwner" to (circle?.ownerExtId == card.extId),
         )
     }
@@ -265,7 +308,7 @@ class Mai2CircleService(
             isPublic = input.isPublic, isAllowAnyoneJoin = input.isAllowAnyoneJoin,
             comment = input.comment.trim().take(500), createdAt = LocalDateTime.now(), updatedAt = LocalDateTime.now(),
         ))
-        members.save(Mai2CircleMemberEntity(circleId = circle.id, aimeExtId = card.extId, lastLoginDate = nowString()))
+        members.save(Mai2CircleMemberEntity(circleId = circle.id, aimeExtId = card.extId, lastLoginDate = nowString(), pointMonth = season.currentMonth()))
         true
     }
 
@@ -365,7 +408,7 @@ class Mai2CircleService(
 
     private fun addMember(circleId: Long, extId: Long) {
         requests.findByAimeExtId(extId)?.let(requests::delete)
-        members.save(Mai2CircleMemberEntity(circleId = circleId, aimeExtId = extId, lastLoginDate = nowString()))
+        members.save(Mai2CircleMemberEntity(circleId = circleId, aimeExtId = extId, lastLoginDate = nowString(), pointMonth = season.currentMonth()))
     }
 
     private fun newCode(): String {
@@ -378,16 +421,21 @@ class Mai2CircleService(
 
     @Transactional
     fun gameUserCircleData(extId: Long): Map<String, Any?> {
-        val member = members.findByAimeExtId(extId)
-            ?: return mapOf("circleId" to 0, "circleName" to "一緒に歌おう！", "isPlace" to false, "circleClass" to 0, "lastLoginDate" to "", "circlePointRankingList" to emptyList<Any>())
-        val circle = circles.findById(member.circleId).orElse(null)
-            ?: return mapOf("circleId" to 0, "circleName" to "一緒に歌おう！", "isPlace" to false, "circleClass" to 0, "lastLoginDate" to "", "circlePointRankingList" to emptyList<Any>())
+        season.ensureSettled()
+        val none = mapOf("circleId" to 0, "circleName" to "一緒に歌おう！", "isPlace" to false, "circleClass" to 0, "lastLoginDate" to "", "circlePointRankingList" to emptyList<Any>(), "mapBonusId" to 0, "lastMapBonusDate" to "")
+        val member = members.findByAimeExtId(extId) ?: return none
+        val circle = circles.findById(member.circleId).orElse(null) ?: return none
         member.lastLoginDate = nowString()
         members.save(member)
-        val ranking = members.findByCircleIdOrderByPointDescJoinedAtAsc(circle.id).mapIndexed { index, entry ->
+        val all = members.findByCircleIdOrderByPointDescJoinedAtAsc(circle.id)
+        val ranking = all.mapIndexed { index, entry ->
             mapOf("userId" to entry.aimeExtId, "userName" to (mai2.userData.findByCardExtId(entry.aimeExtId)?.userName ?: ""), "rank" to index + 1, "point" to entry.point)
         }
-        return mapOf("circleId" to circle.id, "circleName" to circle.circleName, "isPlace" to circle.isPlace, "circleClass" to circle.circleClass, "lastLoginDate" to member.lastLoginDate, "circlePointRankingList" to ranking)
+        return mapOf(
+            "circleId" to circle.id, "circleName" to circle.circleName, "isPlace" to circle.isPlace, "circleClass" to circle.circleClass,
+            "lastLoginDate" to member.lastLoginDate, "circlePointRankingList" to ranking,
+            "mapBonusId" to Mai2CircleRules.mapBonusId(all.size), "lastMapBonusDate" to member.lastMapBonusDate,
+        )
     }
 
     @Transactional(readOnly = true)
@@ -396,33 +444,89 @@ class Mai2CircleService(
         return mapOf("returnCode" to 0, "circleId" to (circle?.id ?: 0L), "aggrDate" to "")
     }
 
-    @Transactional(readOnly = true)
-    fun gameUserCircleChallenge(extId: Long): Map<String, Any?> = mapOf(
-        "userId" to extId,
-        "userCircleChallenge" to null,
-        "circleCircleChallenge" to null,
-        "achievement" to 0,
-    )
-
-    @Transactional(readOnly = true)
-    fun gameUserCirclePointData(extId: Long): Map<String, Any?> {
-        val member = members.findByAimeExtId(extId)
-        val circle = member?.let { circles.findById(it.circleId).orElse(null) }
-        val user = mai2.userData.findByCardExtId(extId)
-        val list = if (member == null || circle == null) emptyList() else listOf(
-            mapOf("id" to member.id, "circleId" to circle.id, "userName" to (user?.userName ?: ""), "aggrDate" to "", "point" to member.point, "recordDate" to member.lastLoginDate, "rewardGet" to false)
+    @Transactional
+    fun gameUserCircleChallenge(extId: Long): Map<String, Any?> {
+        season.ensureSettled()
+        val none = mapOf("userId" to extId, "userCircleChallenge" to null, "circleCircleChallenge" to null, "achievement" to 0)
+        val member = members.findByAimeExtId(extId) ?: return none
+        val circle = circles.findById(member.circleId).orElse(null)?.takeIf { !it.isPlace } ?: return none
+        val challenge = season.challengeOf(circle) ?: return none
+        val mine = member.challengeDate == challenge.updateDate
+        return mapOf(
+            "userId" to extId,
+            "userCircleChallenge" to mapOf(
+                "circleId" to circle.id, "updateDate" to challenge.updateDate, "achievement" to if (mine) member.challengeAchievement else 0,
+                "musicId" to member.challengeCandidate, "rewardGet" to (mine && member.challengeRewardGet),
+            ),
+            "circleCircleChallenge" to mapOf("circleId" to circle.id, "updateDate" to challenge.updateDate, "musicId" to challenge.musicId, "rewardStatus" to challenge.rewardStatus),
+            "achievement" to season.challengeTotal(circle.id, challenge),
         )
-        return mapOf("userId" to extId, "aggrDate" to "", "userCirclePointDataList" to list)
     }
 
-    @Transactional(readOnly = true)
+    /** The running month's entry the cabinet adds its points to, plus last month's with the "already rewarded" flag. */
+    @Transactional
+    fun gameUserCirclePointData(extId: Long): Map<String, Any?> {
+        season.ensureSettled()
+        val member = members.findByAimeExtId(extId)
+        val circle = member?.let { circles.findById(it.circleId).orElse(null) }
+        val userName = mai2.userData.findByCardExtId(extId)?.userName ?: ""
+        val current = season.currentMonth()
+        val list = if (member == null || circle == null) emptyList() else buildList {
+            add(mapOf("id" to member.id, "circleId" to circle.id, "userName" to userName, "aggrDate" to current, "point" to member.point, "recordDate" to member.lastLoginDate, "rewardGet" to false))
+            if (member.lastPointMonth == season.previousMonth()) {
+                add(mapOf("id" to member.id, "circleId" to circle.id, "userName" to userName, "aggrDate" to member.lastPointMonth, "point" to member.lastPoint, "recordDate" to member.lastLoginDate, "rewardGet" to (member.rewardMonth == member.lastPointMonth)))
+            }
+        }
+        return mapOf("userId" to extId, "aggrDate" to current, "userCirclePointDataList" to list)
+    }
+
+    /** How the player's circle did last month: its rank among all circles and its total. Empty when it has no result to show. */
+    @Transactional
     fun gameUserCirclePointRanking(extId: Long): Map<String, Any?> {
+        season.ensureSettled()
         val member = members.findByAimeExtId(extId)
         val circle = member?.let { circles.findById(it.circleId).orElse(null) }
             ?: return mapOf("circleId" to 0, "circleName" to "一緒に歌おう！", "aggrDate" to "", "lastMonthCircleRank" to 0, "lastMonthPoint" to 0)
-        val ranked = members.findByCircleIdOrderByPointDescJoinedAtAsc(circle.id)
-        val rank = if (member.point > 0) ranked.indexOfFirst { it.aimeExtId == extId }.let { if (it < 0) 0 else it + 1 } else 0
-        return mapOf("circleId" to circle.id, "circleName" to circle.circleName, "aggrDate" to "", "lastMonthCircleRank" to rank, "lastMonthPoint" to member.point)
+        val last = season.previousMonth()
+        // Only members who were there when the month was settled get to see it.
+        val result = if (member.lastPointMonth == last) results.findByCircleIdAndAggrDate(circle.id, last) else null
+        return mapOf(
+            "circleId" to circle.id, "circleName" to circle.circleName, "aggrDate" to (result?.let { last } ?: ""),
+            "lastMonthCircleRank" to (result?.circleRank ?: 0), "lastMonthPoint" to (result?.totalPoint ?: 0),
+        )
+    }
+
+    /** What the cabinet uploads at the end of a credit that concerns circles. */
+    @Transactional
+    fun applyUpload(extId: Long, points: List<Mai2CirclePointUpload>?, data: Mai2CircleDataUpload?, challengeList: List<Mai2CircleChallengeUpload>?) {
+        val member = members.findByAimeExtId(extId) ?: return
+        season.ensureSettled()
+        val current = season.currentMonth()
+        val circle = circles.findById(member.circleId).orElse(null) ?: return
+        points?.let { list ->
+            // The sum for the running month; entries of another month come from a credit that began before the turn of the month.
+            list.lastOrNull { it.circleId == member.circleId && (it.aggrDate.isNullOrBlank() || it.aggrDate == current) && (it.point ?: -1) >= 0 }
+                ?.point?.let { member.point = it }
+            if (list.any { it.circleId == member.circleId && it.rewardGet == true && member.lastPointMonth.isNotEmpty() && it.aggrDate == member.lastPointMonth }) {
+                member.rewardMonth = member.lastPointMonth
+            }
+        }
+        data?.lastMapBonusDate?.takeIf { it.isNotBlank() && it > member.lastMapBonusDate }?.let { member.lastMapBonusDate = it }
+        val entry = challengeList?.lastOrNull { it.circleId == member.circleId }
+        if (entry != null) {
+            val challenge = challenges.findByCircleId(circle.id)
+            entry.musicId?.takeIf { it in 1 until 100000 }?.let { member.challengeCandidate = it }
+            if (challenge != null && entry.updateDate == challenge.updateDate) {
+                val sameChallenge = member.challengeDate == challenge.updateDate
+                member.challengeDate = challenge.updateDate
+                member.challengeAchievement = maxOf(if (sameChallenge) member.challengeAchievement else 0, (entry.achievement ?: 0).coerceIn(0, Mai2CircleRules.CHALLENGE_TARGET))
+                member.challengeRewardGet = (sameChallenge && member.challengeRewardGet) || entry.rewardGet == true
+                members.save(member)
+                season.checkChallengeDone(circle.id, challenge)
+                return
+            }
+        }
+        members.save(member)
     }
 }
 

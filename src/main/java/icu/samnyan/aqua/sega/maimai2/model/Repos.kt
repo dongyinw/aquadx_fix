@@ -120,6 +120,10 @@ interface Mai2UserMusicDetailRepo : Mai2UserLinked<Mai2UserMusicDetail>, Generic
     fun findByUserAndMusicIdAndLevel(user: Mai2UserDetail, musicId: Int, level: Int): Mai2UserMusicDetail?
 
     fun findByUserId(userId: Long): List<Mai2UserMusicDetail>
+
+    /** Ids of the regular (non-utage) songs any of these players have played. */
+    @Query("select distinct d.musicId from Mai2UserMusicDetail d where d.user.card.extId in :ids and d.musicId < 100000 and d.playCount > 0")
+    fun playedMusicIds(@org.springframework.data.repository.query.Param("ids") ids: Collection<Long>): List<Int>
 }
 
 interface Mai2UserOptionRepo : Mai2UserLinked<Mai2UserOption>
