@@ -206,6 +206,22 @@ class Mai2CircleSeasonTest : StringSpec({
         w.service.gameUserCircleData(1)["lastMapBonusDate"] shouldBe "2026-12-02 10:00:00"
     }
 
+    "the cabinet's own date format fits and is kept" {
+        val w = CircleWorld()
+        val c = w.circle("A", 1)
+        val m = w.member(c, 1, 0, DEC)
+        fun upload(date: String) = w.service.applyUpload(1, null, Mai2CircleDataUpload().apply { lastMapBonusDate = date }, null)
+        upload("2026-12-04 07:00:00.0")
+        m.lastMapBonusDate shouldBe "2026-12-04 07:00:00.0"
+        m.lastMapBonusDate.length shouldBe 21
+        upload("2026-12-05 07:00:00.0")
+        m.lastMapBonusDate shouldBe "2026-12-05 07:00:00.0"
+        // Anything that is not a date is ignored, however long.
+        upload("x".repeat(500)); m.lastMapBonusDate shouldBe "2026-12-05 07:00:00.0"
+        upload("2027-01-01 00:00:00" + "9".repeat(100)); m.lastMapBonusDate shouldBe "2026-12-05 07:00:00.0"
+        upload("2027-01-01 00:00:00"); m.lastMapBonusDate shouldBe "2027-01-01 00:00:00"
+    }
+
     "a circle without members who played anything gets no challenge" {
         val w = CircleWorld()
         val c = w.circle("A", 1); w.member(c, 1, 0, DEC)

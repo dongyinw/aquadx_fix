@@ -75,7 +75,12 @@ class UpsertUserAllHandler(
 
         // Circle points, the circle challenge and the map bonus date of this credit.
         if (req.userCirclePointDataList != null || req.userCircleData != null || req.userCircleChallengeList != null) {
-            circles.applyUpload(userId, req.userCirclePointDataList, req.userCircleData, req.userCircleChallengeList)
+            // Circle bookkeeping must never make the cabinet's whole save fail.
+            try {
+                circles.applyUpload(userId, req.userCirclePointDataList, req.userCircleData, req.userCircleChallengeList)
+            } catch (e: Exception) {
+                logger.error("Could not save the circle data of user $userId", e)
+            }
         }
 
         // If the user was previously migrated to Minato, saving would mark them "migrated and then cleared".

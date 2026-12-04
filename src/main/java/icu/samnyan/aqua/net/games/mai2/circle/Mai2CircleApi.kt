@@ -82,7 +82,7 @@ class Mai2CircleMemberEntity(
     /** The month whose result screen and rewards the player has already got. */
     @Column(name = "reward_month", nullable = false, length = 19)
     var rewardMonth: String = "",
-    @Column(name = "last_map_bonus_date", nullable = false, length = 19)
+    @Column(name = "last_map_bonus_date", nullable = false, length = 32)
     var lastMapBonusDate: String = "",
     /** The player's share of the circle challenge: start of the challenge it counts for, achievement and reward flag. */
     @Column(name = "challenge_date", nullable = false, length = 19)
@@ -155,6 +155,8 @@ data class CirclePage<T>(
     val totalPages: Int,
     val page: Int,
 )
+
+private val CABINET_DATE = Regex("""\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?""")
 
 @Service
 class Mai2CircleService(
@@ -511,7 +513,8 @@ class Mai2CircleService(
                 member.rewardMonth = member.lastPointMonth
             }
         }
-        data?.lastMapBonusDate?.takeIf { it.isNotBlank() && it > member.lastMapBonusDate }?.let { member.lastMapBonusDate = it }
+        // The cabinet writes 'yyyy-MM-dd HH:mm:ss.f'; keep it as it is, but only when it really is a date.
+        data?.lastMapBonusDate?.trim()?.takeIf { CABINET_DATE.matches(it) && it > member.lastMapBonusDate }?.let { member.lastMapBonusDate = it }
         val entry = challengeList?.lastOrNull { it.circleId == member.circleId }
         if (entry != null) {
             val challenge = challenges.findByCircleId(circle.id)
