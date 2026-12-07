@@ -9,7 +9,7 @@ const media = window.matchMedia?.("(prefers-color-scheme: dark)")
 
 function readPreference(): ThemePreference {
   const stored = localStorage.getItem(THEME_KEY)
-  return stored === "light" || stored === "dark" || stored === "system" ? stored : "system"
+  return stored === "light" || stored === "dark" || stored === "system" ? stored : "dark"
 }
 
 const resolve = (pref: ThemePreference): MikuNetTheme =>
@@ -23,7 +23,7 @@ export const theme = writable<MikuNetTheme>(resolve(readPreference()))
 function apply(pref: ThemePreference) {
   const resolved = resolve(pref)
   document.documentElement.dataset.theme = resolved
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#0c1416" : "#f5f8f8")
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolved === "dark" ? "#060a14" : "#eef4f8")
   theme.set(resolved)
 }
 

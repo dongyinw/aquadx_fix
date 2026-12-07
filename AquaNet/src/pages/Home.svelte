@@ -175,11 +175,31 @@
   @use "../vars"
 
   .dashboard-header
+    position: relative
     display: flex
     align-items: center
     justify-content: space-between
     gap: 16px
     flex-wrap: wrap
+    padding: 22px 24px
+    border: 1px solid var(--border-strong)
+    border-radius: var(--radius-xl)
+    background: linear-gradient(125deg, color-mix(in srgb, var(--primary) 12%, var(--surface)) 0%, var(--surface) 52%, color-mix(in srgb, var(--accent) 10%, var(--surface)) 100%)
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.45)
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.45)
+    box-shadow: var(--shadow-md)
+    overflow: hidden
+
+    &::before
+      content: ""
+      position: absolute
+      top: 0
+      right: 18%
+      left: 18%
+      height: 1.5px
+      background: linear-gradient(90deg, transparent, var(--primary), var(--accent), transparent)
+      opacity: 0.75
+      pointer-events: none
 
   .identity
     display: flex
@@ -193,17 +213,22 @@
       color: var(--text)
       text-decoration: none
 
+      img
+        box-shadow: 0 0 0 3px var(--surface-solid), 0 0 0 5px var(--primary), 0 0 24px var(--primary-glow)
+
     img
-      width: 64px
-      height: 64px
-      flex: 0 0 64px
+      width: 68px
+      height: 68px
+      flex: 0 0 68px
       border-radius: 50%
       object-fit: cover
       background: var(--surface-2)
-      box-shadow: 0 0 0 3px var(--surface), 0 0 0 4px var(--border)
+      box-shadow: 0 0 0 3px var(--surface-solid), 0 0 0 4.5px color-mix(in srgb, var(--primary) 55%, transparent), 0 0 20px color-mix(in srgb, var(--primary) 24%, transparent)
+      transition: box-shadow 0.22s ease
 
     div
       display: grid
+      gap: 2px
       min-width: 0
 
     h1
@@ -214,7 +239,7 @@
 
     span
       overflow: hidden
-      font-size: 0.88rem
+      font-size: 0.86rem
       text-overflow: ellipsis
       white-space: nowrap
 
@@ -228,31 +253,39 @@
     gap: 14px
 
   .stat
+    position: relative
     display: grid
     grid-template-columns: auto 1fr
     align-items: center
-    gap: 4px 12px
-    padding: 18px
+    gap: 4px 14px
+    padding: 20px
     border: 1px solid var(--border)
     border-radius: var(--radius-lg)
     color: var(--text)
     background: var(--surface)
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.4)
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4)
     box-shadow: var(--shadow-sm)
     text-decoration: none
+    overflow: hidden
     transition: vars.$transition
 
     &:hover
-      border-color: var(--border-strong)
+      border-color: color-mix(in srgb, var(--primary) 45%, var(--border-strong))
       color: var(--text)
-      box-shadow: var(--shadow-md)
+      background: var(--surface-hover)
+      box-shadow: var(--shadow-md), 0 0 24px color-mix(in srgb, var(--primary) 16%, transparent)
       text-decoration: none
-      transform: translateY(-1px)
+      transform: translateY(-2px)
+
+      .stat-link :global(svg)
+        transform: translateX(3px)
 
     .stat-icon
       grid-row: span 2
 
     strong
-      font-size: 1.6rem
+      font-size: 1.65rem
       line-height: 1.2
 
       small
@@ -268,13 +301,17 @@
   .stat-link
     display: inline-flex
     align-items: center
+    gap: 2px
     grid-column: 1 / -1
-    margin-top: 10px
-    padding-top: 10px
+    margin-top: 12px
+    padding-top: 12px
     border-top: 1px solid var(--border)
     color: var(--primary)
     font-size: 0.84rem
     font-weight: 600
+
+    :global(svg)
+      transition: transform 0.2s var(--ease)
 
   .stat-skeleton
     display: inline-block
@@ -284,11 +321,12 @@
   .stat-icon
     display: grid
     place-items: center
-    width: 42px
-    height: 42px
-    flex: 0 0 42px
+    width: 46px
+    height: 46px
+    flex: 0 0 46px
+    border: 1px solid transparent
     border-radius: var(--radius)
-    font-size: 1.35rem
+    font-size: 1.42rem
 
   .tile-grid
     display: grid

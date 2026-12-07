@@ -305,11 +305,12 @@
   @use "../vars"
 
   #welcome-page
+    position: relative
     display: grid
-    grid-template-columns: minmax(0, 1fr) minmax(360px, 420px)
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 440px)
     align-items: center
-    gap: clamp(32px, 7vw, 96px)
-    width: min(1120px, 100%)
+    gap: clamp(32px, 6.5vw, 88px)
+    width: min(1140px, 100%)
     min-height: calc(100dvh - var(--nav-height))
     margin: 0 auto
     padding: 48px 28px
@@ -318,68 +319,115 @@
     max-width: 560px
 
   .intro .eyebrow
-    display: block
-    margin-bottom: 10px
+    display: inline-flex
+    margin-bottom: 14px
+    padding: 4px 12px
+    border: 1px solid color-mix(in srgb, var(--primary) 34%, transparent)
+    border-radius: var(--radius-full)
+    background: var(--primary-soft)
+    box-shadow: 0 0 18px color-mix(in srgb, var(--primary) 16%, transparent)
 
   .brand-mark
     display: block
-    width: min(300px, 70%)
+    width: min(290px, 68%)
     height: auto
-    margin-bottom: 20px
+    margin-bottom: 22px
+    filter: drop-shadow(0 0 28px color-mix(in srgb, var(--primary) 28%, transparent))
 
   h1
-    margin: 0 0 14px
+    margin: 0 0 16px
     text-wrap: balance
-    font-size: clamp(2rem, 4.6vw, 3.4rem)
+    font-size: clamp(2.1rem, 4.6vw, 3.45rem)
     line-height: 1.12
-    letter-spacing: -0.02em
+    letter-spacing: -0.025em
+    background: linear-gradient(110deg, var(--text) 25%, var(--primary-soft-text) 78%, var(--accent) 100%)
+    -webkit-background-clip: text
+    background-clip: text
+    color: transparent
 
   .lead
     margin: 0
     text-wrap: pretty
     color: var(--text-2)
-    font-size: 1.08rem
+    font-size: 1.05rem
+    line-height: 1.65
 
   .features
     display: grid
-    gap: 14px
-    margin: 32px 0 0
+    grid-template-columns: repeat(2, minmax(0, 1fr))
+    gap: 12px
+    margin: 30px 0 0
     padding: 0
     list-style: none
 
     li
       display: flex
-      align-items: center
+      align-items: flex-start
       gap: 12px
+      padding: 14px
+      border: 1px solid var(--border)
+      border-radius: var(--radius-lg)
+      background: var(--surface)
+      backdrop-filter: blur(16px)
+      -webkit-backdrop-filter: blur(16px)
+      box-shadow: var(--shadow-sm)
+      transition: vars.$transition
+
+      &:hover
+        border-color: color-mix(in srgb, var(--primary) 42%, var(--border-strong))
+        transform: translateY(-2px)
+        box-shadow: var(--shadow-md)
 
     li > span
       display: grid
       place-items: center
-      width: 40px
-      height: 40px
-      flex: 0 0 40px
-      border-radius: var(--radius)
+      width: 38px
+      height: 38px
+      flex: 0 0 38px
+      border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent)
+      border-radius: var(--radius-sm)
       color: var(--primary)
       background: var(--primary-soft)
-      font-size: 1.3rem
+      box-shadow: 0 0 14px color-mix(in srgb, var(--primary) 16%, transparent)
+      font-size: 1.25rem
 
     div
       display: grid
+      gap: 2px
+
+    strong
+      font-size: 0.92rem
 
     small
       color: var(--text-2)
-      font-size: 0.85rem
+      font-size: 0.8rem
+      line-height: 1.45
 
   .auth-card
+    position: relative
     display: flex
     flex-direction: column
     gap: 18px
     width: 100%
-    padding: 28px
-    border: 1px solid var(--border)
+    padding: 30px
+    border: 1px solid var(--border-strong)
     border-radius: var(--radius-xl)
-    background: var(--surface)
-    box-shadow: var(--shadow-lg)
+    background: var(--glass-strong)
+    backdrop-filter: blur(28px) saturate(1.5)
+    -webkit-backdrop-filter: blur(28px) saturate(1.5)
+    box-shadow: var(--shadow-lg), 0 0 42px color-mix(in srgb, var(--primary) 14%, transparent)
+    overflow: hidden
+
+    &::before
+      content: ""
+      position: absolute
+      top: 0
+      right: 12%
+      left: 12%
+      height: 2px
+      background: linear-gradient(90deg, transparent, var(--primary), var(--accent), transparent)
+      opacity: 0.9
+      pointer-events: none
 
   .ac-hint
     p

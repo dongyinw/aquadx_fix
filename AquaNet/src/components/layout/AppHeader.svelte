@@ -4,33 +4,49 @@
   import { t } from "../../libs/i18n"
   import { theme, toggleTheme } from "../../libs/theme"
   import { currentLocation } from "../../libs/router"
+  import { ALL_NOTICES, UNREAD_NOTICES, openAnnouncementModal } from "../../libs/announcement"
   import type { MikuNetUser } from "../../libs/generalTypes"
   import { isActive, type NavItem } from "./nav"
 
   export let me: MikuNetUser | undefined
   export let loggedIn: boolean
   export let items: NavItem[]
-  /** Auth pages only show the brand and theme toggle. */
+  /** Auth pages only show the brand, notice bell (if any), and theme toggle. */
   export let minimal = false
 </script>
 
 <header class="app-header">
   <div class="inner">
     <a class="brand" href={loggedIn ? "/home" : "/"} aria-label="MikuNet">
-      <img src="/assets/branding/mikunet-icon.webp" alt="" width="32" height="32" />
-      <span>MikuNet</span>
+      <span class="brand-orb">
+        <img src="/assets/branding/mikunet-icon.webp" alt="" width="32" height="32" />
+      </span>
+      <span class="brand-name">MikuNet</span>
     </a>
 
     {#if !minimal}
       <nav class="primary-nav" aria-label={t("navigation.main")}>
         {#each items as item (item.href)}
           {@const active = isActive($currentLocation, item)}
-          <a href={item.href} class:active aria-current={active ? "page" : undefined}>{item.label}</a>
+          <a href={item.href} class:active aria-current={active ? "page" : undefined}>
+            <Icon icon={item.icon} />
+            <span>{item.label}</span>
+          </a>
         {/each}
       </nav>
     {/if}
 
     <div class="actions">
+      {#if $ALL_NOTICES.length > 0}
+        <button class="btn-ghost btn-icon notice-btn" class:has-unread={$UNREAD_NOTICES.length > 0} type="button"
+                on:click={openAnnouncementModal} aria-label={t("navigation.notice")}
+                title={$UNREAD_NOTICES.length > 0 ? `${t("navigation.notice")} (${$UNREAD_NOTICES.length} 条未读)` : t("navigation.notice")}>
+          <Icon icon="solar:bell-bing-bold-duotone" />
+          {#if $UNREAD_NOTICES.length > 0}
+            <span class="unread-badge num">{$UNREAD_NOTICES.length > 9 ? "9+" : $UNREAD_NOTICES.length}</span>
+          {/if}
+        </button>
+      {/if}
       <button class="btn-ghost btn-icon theme-btn" type="button" on:click={toggleTheme}
               aria-label={t("theme.toggle")} title={$theme === "dark" ? t("theme.light") : t("theme.dark")}>
         <Icon icon={$theme === "dark" ? "solar:sun-2-bold-duotone" : "solar:moon-stars-bold-duotone"} />
@@ -57,13 +73,25 @@
     z-index: 50
     border-bottom: 1px solid var(--border)
     background: var(--glass)
-    backdrop-filter: saturate(1.6) blur(14px)
-    -webkit-backdrop-filter: saturate(1.6) blur(14px)
+    backdrop-filter: blur(22px) saturate(1.6)
+    -webkit-backdrop-filter: blur(22px) saturate(1.6)
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22)
+
+    &::after
+      content: ""
+      position: absolute
+      right: 0
+      bottom: -1px
+      left: 0
+      height: 1px
+      pointer-events: none
+      background: linear-gradient(90deg, transparent 5%, color-mix(in srgb, var(--primary) 55%, transparent) 32%, color-mix(in srgb, var(--accent) 42%, transparent) 68%, transparent 95%)
+      opacity: 0.7
 
   .inner
     display: flex
     align-items: center
-    gap: 24px
+    gap: 20px
     max-width: var(--page-max)
     height: var(--nav-height)
     margin: 0 auto
@@ -72,29 +100,51 @@
   .brand
     display: inline-flex
     align-items: center
-    gap: 9px
+    gap: 10px
     flex: 0 0 auto
     color: var(--text)
     font-family: var(--font-brand)
-    font-size: 1.08rem
+    font-size: 1.14rem
     font-weight: 700
     letter-spacing: 0.02em
     text-decoration: none
-
-    img
-      width: 32px
-      height: 32px
-      border-radius: 50%
-      object-fit: contain
+    transition: transform 0.2s var(--ease)
 
     &:hover
       color: var(--text)
       text-decoration: none
+      transform: translateY(-1px)
+
+      .brand-orb
+        box-shadow: 0 0 18px var(--primary-glow)
+
+  .brand-orb
+    display: grid
+    place-items: center
+    width: 36px
+    height: 36px
+    border-radius: 50%
+    border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent)
+    background: var(--primary-soft)
+    box-shadow: 0 0 14px color-mix(in srgb, var(--primary) 24%, transparent)
+    transition: box-shadow 0.22s ease
+
+    img
+      width: 30px
+      height: 30px
+      border-radius: 50%
+      object-fit: contain
+
+  .brand-name
+    background: linear-gradient(95deg, var(--text) 20%, var(--primary-soft-text) 100%)
+    -webkit-background-clip: text
+    background-clip: text
+    color: transparent
 
   .primary-nav
     display: flex
     align-items: center
-    gap: 2px
+    gap: 4px
     min-width: 0
     overflow-x: auto
     scrollbar-width: none
@@ -104,39 +154,85 @@
 
     a
       position: relative
+      display: inline-flex
+      align-items: center
+      gap: 6px
       flex: 0 0 auto
       padding: 7px 12px
+      border: 1px solid transparent
       border-radius: var(--radius-sm)
       color: var(--text-2)
-      font-size: 0.9rem
+      font-size: 0.88rem
       font-weight: 500
       text-decoration: none
       white-space: nowrap
       transition: vars.$transition
 
+      :global(svg)
+        font-size: 1.05rem
+        opacity: 0.78
+        transition: color 0.2s ease, opacity 0.2s ease
+
       &:hover
         color: var(--text)
+        border-color: var(--border)
         background: var(--surface-2)
 
+        :global(svg)
+          opacity: 1
+
       &.active
-        color: var(--text)
+        border-color: color-mix(in srgb, var(--primary) 34%, transparent)
+        color: var(--primary-soft-text)
+        background: var(--primary-soft)
+        box-shadow: 0 0 16px color-mix(in srgb, var(--primary) 18%, transparent)
         font-weight: 600
 
-        &::after
-          content: ""
-          position: absolute
-          right: 12px
-          bottom: -11px
-          left: 12px
-          height: 2px
-          border-radius: 2px
-          background: var(--primary)
+        :global(svg)
+          color: var(--primary)
+          opacity: 1
 
   .actions
     display: flex
     align-items: center
     gap: 6px
     margin-left: auto
+
+  .notice-btn
+    position: relative
+    color: var(--text-2)
+
+    &.has-unread
+      color: var(--primary)
+      border-color: color-mix(in srgb, var(--primary) 32%, transparent)
+      background: var(--primary-soft)
+
+      &::before
+        content: ""
+        position: absolute
+        inset: -2px
+        border-radius: inherit
+        border: 1px solid var(--primary)
+        opacity: 0.5
+        animation: pulse-ring 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite
+        pointer-events: none
+
+  .unread-badge
+    position: absolute
+    top: -3px
+    right: -3px
+    display: inline-grid
+    place-items: center
+    min-width: 17px
+    height: 17px
+    padding: 0 4px
+    border-radius: 999px
+    color: #fff
+    background: linear-gradient(135deg, var(--accent), #ff3377)
+    box-shadow: 0 0 10px var(--accent-glow)
+    font-size: 0.65rem
+    font-weight: 700
+    line-height: 1
 
   .theme-btn
     color: var(--text-2)

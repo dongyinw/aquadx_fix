@@ -99,7 +99,7 @@ export function renderCal(el: HTMLElement, d: { date: any, value: any }[], optio
     scale: {
       color: {
         type: 'linear',
-        range: options.dark ? [ '#123b37', '#3cc5ba' ] : [ '#c6ece8', '#0a8079' ],
+        range: options.dark ? [ '#0d323e', '#35f0de' ] : [ '#c4f0ec', '#09988f' ],
         domain: [ 0, d.reduce((a, b) => Math.max(a, b.value), 0) ]
       },
     },
@@ -119,10 +119,17 @@ const now = moment()
 export const CHARTJS_OPT: ChartOptions<'line'> = {
   responsive: true,
   maintainAspectRatio: false,
-  // TODO: Show point on hover
+  interaction: {
+    mode: 'index',
+    intersect: false,
+  },
   elements: {
     point: {
-      radius: 0
+      radius: 0,
+      hoverRadius: 5,
+      hoverBorderWidth: 2,
+      hoverBackgroundColor: '#35f0de',
+      hoverBorderColor: '#060a14',
     }
   },
   scales: {
@@ -141,6 +148,13 @@ export const CHARTJS_OPT: ChartOptions<'line'> = {
     tooltip: {
       mode: 'index',
       intersect: false,
+      backgroundColor: 'rgba(10, 16, 30, 0.92)',
+      borderColor: 'rgba(53, 240, 222, 0.35)',
+      borderWidth: 1,
+      padding: 10,
+      cornerRadius: 10,
+      titleColor: '#eef6ff',
+      bodyColor: '#7cfcf0',
       callbacks: {
         title: (tooltipItems) => {
           const date = tooltipItems[0].parsed.x

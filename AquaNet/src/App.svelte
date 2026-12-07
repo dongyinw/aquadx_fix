@@ -23,7 +23,7 @@
   import Social from "./pages/Social.svelte";
   import AppHeader from "./components/layout/AppHeader.svelte";
   import MobileTabBar from "./components/layout/MobileTabBar.svelte";
-  import AnnouncementBar from "./components/layout/AnnouncementBar.svelte";
+  import AnnouncementModal from "./components/layout/AnnouncementModal.svelte";
   import Toaster from "./components/ui/Toaster.svelte";
   import ConfirmHost from "./components/ui/ConfirmHost.svelte";
   import { primaryNav } from "./components/layout/nav";
@@ -113,7 +113,7 @@
 
 <div class="app-shell" class:has-tabbar={showTabBar}>
   <AppHeader {me} {loggedIn} items={navItems} minimal={authPage} />
-  {#if !authPage}<AnnouncementBar />{/if}
+  <AnnouncementModal allowAutoOpen={!authPage} />
 
   <div id="main" class="app-main" tabindex="-1">
     <!-- Pages read window.location on init, so remount them on every navigation. -->
@@ -195,5 +195,5 @@
 
   @media (max-width: vars.$w-tablet)
     .has-tabbar
-      padding-bottom: calc(66px + env(safe-area-inset-bottom))
+      padding-bottom: calc(82px + env(safe-area-inset-bottom))
 </style>

@@ -71,16 +71,19 @@
 
   .tabbar
     position: fixed
-    right: 0
-    bottom: 0
-    left: 0
+    right: 12px
+    bottom: calc(10px + env(safe-area-inset-bottom))
+    left: 12px
     z-index: 50
     display: none
-    padding: 4px 6px env(safe-area-inset-bottom)
-    border-top: 1px solid var(--border)
-    background: var(--glass)
-    backdrop-filter: saturate(1.6) blur(14px)
-    -webkit-backdrop-filter: saturate(1.6) blur(14px)
+    gap: 4px
+    padding: 5px 6px
+    border: 1px solid var(--border-strong)
+    border-radius: var(--radius-xl)
+    background: var(--glass-strong)
+    backdrop-filter: blur(24px) saturate(1.6)
+    -webkit-backdrop-filter: blur(24px) saturate(1.6)
+    box-shadow: var(--shadow-lg)
 
     a, button
       display: flex
@@ -89,27 +92,33 @@
       align-items: center
       justify-content: center
       gap: 2px
-      min-height: 56px
+      min-height: 52px
       padding: 4px 2px
-      border: 0
-      border-radius: var(--radius)
+      border: 1px solid transparent
+      border-radius: var(--radius-lg)
       color: var(--text-3)
       background: none
+      backdrop-filter: none
+      -webkit-backdrop-filter: none
       box-shadow: none
       font-size: 0.7rem
       font-weight: 600
       text-decoration: none
 
       :global(svg)
-        font-size: 1.45rem
+        font-size: 1.4rem
 
       &:hover:not(:disabled)
-        border: 0
+        border-color: transparent
         color: var(--text-2)
         background: none
+        box-shadow: none
 
       &.active
+        border-color: color-mix(in srgb, var(--primary) 30%, transparent)
         color: var(--primary)
+        background: var(--primary-soft)
+        box-shadow: 0 0 14px color-mix(in srgb, var(--primary) 18%, transparent)
 
   @media (max-width: vars.$w-tablet)
     .tabbar

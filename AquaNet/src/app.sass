@@ -2,7 +2,7 @@
 @import 'components/font/twemoji-flags.css'
 
 // ---------------------------------------------------------------------------
-// Design tokens
+// Design tokens — Dark Neon Glassmorphism (default) + Frosted Crystal Light
 // ---------------------------------------------------------------------------
 
 :root
@@ -11,48 +11,63 @@
   --font-brand: Quicksand, var(--font-sans)
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Consolas, monospace
 
-  --bg: #f5f8f8
-  --surface: #ffffff
-  --surface-2: #f0f4f4
-  --surface-3: #e5ecec
-  --surface-hover: #f3f7f7
-  --border: #e0e7e7
-  --border-strong: #c9d5d5
-  --text: #172629
-  --text-2: #4a5c60
-  --text-3: #66777b
+  --bg: #eef4f8
+  --surface: rgba(255, 255, 255, 0.78)
+  --surface-solid: #ffffff
+  --surface-2: rgba(235, 243, 248, 0.78)
+  --surface-3: rgba(220, 232, 242, 0.85)
+  --surface-hover: rgba(242, 248, 252, 0.92)
+  --input-bg: rgba(255, 255, 255, 0.86)
+  --border: rgba(20, 52, 70, 0.11)
+  --border-strong: rgba(20, 52, 70, 0.2)
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85)
+  --glass-blur: 18px
+  --text: #10202b
+  --text-2: #445a68
+  --text-3: #687e8c
 
-  --primary: #0a8079
-  --primary-hover: #086a64
-  --primary-soft: #e2f4f2
-  --primary-soft-text: #0a6c66
+  --primary: #09988f
+  --primary-hover: #077d76
+  --primary-soft: rgba(9, 152, 143, 0.12)
+  --primary-soft-text: #076f68
+  --primary-glow: rgba(9, 152, 143, 0.26)
   --on-primary: #ffffff
-  --accent: #d9467f
-  --accent-soft: #fdebf2
+  --accent: #e03c86
+  --accent-soft: rgba(224, 60, 134, 0.11)
+  --accent-glow: rgba(224, 60, 134, 0.24)
+  --violet: #7c5cff
+  --violet-soft: rgba(124, 92, 255, 0.12)
+  --grad-special: linear-gradient(95deg, #07887f 0%, #2563eb 38%, #db2777 74%, #c27803 100%)
 
-  --success: #13805c
-  --success-soft: #e3f4ec
-  --warning: #9a6300
-  --warning-soft: #fcf2dc
-  --danger: #c0384f
-  --danger-soft: #fceaee
-  --info: #2c69a8
-  --info-soft: #e6eff9
+  --success: #0e9468
+  --success-soft: rgba(14, 148, 104, 0.12)
+  --warning: #b36b00
+  --warning-soft: rgba(217, 136, 15, 0.13)
+  --danger: #d13055
+  --danger-soft: rgba(209, 48, 85, 0.11)
+  --info: #256ec7
+  --info-soft: rgba(37, 110, 199, 0.11)
 
-  --shadow-color: rgba(18, 42, 46, 0.12)
-  --shadow-xs: 0 1px 2px rgba(18, 42, 46, 0.05)
-  --shadow-sm: 0 1px 2px rgba(18, 42, 46, 0.05), 0 2px 6px rgba(18, 42, 46, 0.05)
-  --shadow-md: 0 4px 16px rgba(18, 42, 46, 0.08), 0 1px 3px rgba(18, 42, 46, 0.05)
-  --shadow-lg: 0 18px 48px rgba(18, 42, 46, 0.16), 0 2px 8px rgba(18, 42, 46, 0.06)
-  --focus-ring: 0 0 0 3px rgba(10, 128, 121, 0.28)
-  --backdrop: rgba(12, 24, 26, 0.48)
-  --glass: rgba(255, 255, 255, 0.82)
+  --shadow-color: rgba(15, 38, 56, 0.12)
+  --shadow-xs: 0 1px 2px rgba(15, 38, 56, 0.05)
+  --shadow-sm: 0 4px 16px rgba(15, 38, 56, 0.06), 0 1px 3px rgba(15, 38, 56, 0.04)
+  --shadow-md: 0 10px 28px rgba(15, 38, 56, 0.1), 0 2px 6px rgba(15, 38, 56, 0.05)
+  --shadow-lg: 0 24px 64px rgba(15, 38, 56, 0.18), 0 4px 14px rgba(15, 38, 56, 0.08)
+  --focus-ring: 0 0 0 3px rgba(9, 152, 143, 0.28)
+  --backdrop: rgba(10, 20, 32, 0.5)
+  --glass: rgba(246, 250, 253, 0.78)
+  --glass-strong: rgba(255, 255, 255, 0.9)
 
-  --radius-xs: 6px
-  --radius-sm: 8px
-  --radius: 12px
-  --radius-lg: 16px
-  --radius-xl: 22px
+  --mesh-1: rgba(57, 197, 187, 0.16)
+  --mesh-2: rgba(232, 74, 146, 0.12)
+  --mesh-3: rgba(124, 92, 255, 0.1)
+  --grid-line: rgba(15, 45, 65, 0.035)
+
+  --radius-xs: 7px
+  --radius-sm: 10px
+  --radius: 14px
+  --radius-lg: 18px
+  --radius-xl: 24px
   --radius-full: 999px
 
   --nav-height: #{vars.$nav-height}
@@ -61,45 +76,60 @@
 
 :root[data-theme="dark"]
   color-scheme: dark
-  --bg: #0c1416
-  --surface: #131d20
-  --surface-2: #19262a
-  --surface-3: #213237
-  --surface-hover: #1b292d
-  --border: #23343a
-  --border-strong: #31474e
-  --text: #e3efee
-  --text-2: #a7bbbc
-  --text-3: #829799
+  --bg: #060a14
+  --surface: rgba(14, 21, 38, 0.66)
+  --surface-solid: #0f172a
+  --surface-2: rgba(22, 33, 58, 0.58)
+  --surface-3: rgba(34, 49, 82, 0.68)
+  --surface-hover: rgba(30, 46, 78, 0.72)
+  --input-bg: rgba(7, 12, 24, 0.68)
+  --border: rgba(148, 210, 238, 0.14)
+  --border-strong: rgba(148, 218, 245, 0.26)
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08)
+  --glass-blur: 22px
+  --text: #eef6ff
+  --text-2: #a2b7cf
+  --text-3: #6e85a1
 
-  --primary: #3cc5ba
-  --primary-hover: #63d6cc
-  --primary-soft: rgba(60, 197, 186, 0.14)
-  --primary-soft-text: #74ddd4
-  --on-primary: #03211e
-  --accent: #f07aa7
-  --accent-soft: rgba(240, 122, 167, 0.14)
+  --primary: #35f0de
+  --primary-hover: #6cf9ea
+  --primary-soft: rgba(53, 240, 222, 0.13)
+  --primary-soft-text: #7cfcf0
+  --primary-glow: rgba(53, 240, 222, 0.34)
+  --on-primary: #031d21
+  --accent: #ff5ca8
+  --accent-soft: rgba(255, 92, 168, 0.14)
+  --accent-glow: rgba(255, 92, 168, 0.32)
+  --violet: #a78bfa
+  --violet-soft: rgba(167, 139, 250, 0.15)
+  --grad-special: linear-gradient(95deg, #2ef2e0 0%, #58b8ff 36%, #ff5ca8 72%, #fbbf24 100%)
 
-  --success: #4fc79c
-  --success-soft: rgba(79, 199, 156, 0.14)
-  --warning: #e7b450
-  --warning-soft: rgba(231, 180, 80, 0.14)
-  --danger: #f17b90
-  --danger-soft: rgba(241, 123, 144, 0.14)
-  --info: #82b4ec
-  --info-soft: rgba(130, 180, 236, 0.14)
+  --success: #34e8a6
+  --success-soft: rgba(52, 232, 166, 0.14)
+  --warning: #fbbf24
+  --warning-soft: rgba(251, 191, 36, 0.14)
+  --danger: #ff5d7e
+  --danger-soft: rgba(255, 93, 126, 0.15)
+  --info: #60b4ff
+  --info-soft: rgba(96, 180, 255, 0.14)
 
-  --shadow-color: rgba(0, 0, 0, 0.4)
-  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3)
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.2)
-  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.32)
-  --shadow-lg: 0 22px 56px rgba(0, 0, 0, 0.5)
-  --focus-ring: 0 0 0 3px rgba(60, 197, 186, 0.35)
-  --backdrop: rgba(2, 8, 9, 0.66)
-  --glass: rgba(19, 29, 32, 0.84)
+  --shadow-color: rgba(0, 0, 0, 0.55)
+  --shadow-xs: 0 2px 6px rgba(0, 0, 0, 0.32)
+  --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.34), var(--glass-highlight)
+  --shadow-md: 0 14px 36px rgba(0, 0, 0, 0.44), 0 0 24px rgba(53, 240, 222, 0.06), var(--glass-highlight)
+  --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.65), 0 0 36px rgba(53, 240, 222, 0.1), var(--glass-highlight)
+  --focus-ring: 0 0 0 3px rgba(53, 240, 222, 0.34), 0 0 18px rgba(53, 240, 222, 0.24)
+  --backdrop: rgba(3, 6, 15, 0.74)
+  --glass: rgba(10, 16, 30, 0.72)
+  --glass-strong: rgba(13, 20, 38, 0.88)
+
+  --mesh-1: rgba(46, 242, 224, 0.16)
+  --mesh-2: rgba(255, 77, 158, 0.14)
+  --mesh-3: rgba(139, 92, 246, 0.16)
+  --grid-line: rgba(120, 210, 255, 0.04)
 
 // ---------------------------------------------------------------------------
-// Base
+// Base & Atmospheric Neon Backdrop
 // ---------------------------------------------------------------------------
 
 *, *::before, *::after
@@ -109,8 +139,11 @@ html
   min-height: 100%
   -webkit-text-size-adjust: 100%
   text-size-adjust: 100%
+  scrollbar-color: var(--border-strong) transparent
+  scrollbar-width: thin
 
 body
+  position: relative
   min-width: 320px
   min-height: 100vh
   min-height: 100dvh
@@ -121,14 +154,49 @@ body
   line-height: 1.55
   font-weight: 400
   color: var(--text)
-  background: var(--bg)
+  background-color: var(--bg)
   font-synthesis: none
   text-rendering: optimizeLegibility
   -webkit-font-smoothing: antialiased
   -moz-osx-font-smoothing: grayscale
   -webkit-tap-highlight-color: transparent
 
+  // Ambient multi-orb neon aurora behind glass surfaces
+  &::before
+    content: ""
+    position: fixed
+    inset: 0
+    z-index: -2
+    pointer-events: none
+    background: radial-gradient(640px circle at 12% 8%, var(--mesh-1), transparent 62%), radial-gradient(560px circle at 88% 16%, var(--mesh-2), transparent 60%), radial-gradient(720px circle at 52% 96%, var(--mesh-3), transparent 65%)
+
+  // Subtle rhythm-arcade dot/grid texture
+  &::after
+    content: ""
+    position: fixed
+    inset: 0
+    z-index: -1
+    pointer-events: none
+    background-image: linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px)
+    background-size: 44px 44px
+    mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 30%, transparent 100%)
+
+::-webkit-scrollbar
+  width: 8px
+  height: 8px
+
+::-webkit-scrollbar-track
+  background: transparent
+
+::-webkit-scrollbar-thumb
+  border-radius: 999px
+  background: var(--border-strong)
+
+  &:hover
+    background: color-mix(in srgb, var(--primary) 55%, var(--border-strong))
+
 #app
+  position: relative
   min-height: 100vh
   min-height: 100dvh
 
@@ -151,10 +219,10 @@ h1, h2, h3, h4
   color: inherit
   font-weight: 700
   line-height: 1.25
-  letter-spacing: -0.01em
+  letter-spacing: -0.015em
 
 h1
-  font-size: clamp(1.6rem, 3vw, 2.1rem)
+  font-size: clamp(1.6rem, 3vw, 2.15rem)
 
 h2
   font-size: 1.25rem
@@ -179,17 +247,17 @@ hr
   height: 1px
   margin: 20px 0
   border: 0
-  background: var(--border)
+  background: linear-gradient(90deg, transparent, var(--border-strong), transparent)
 
 :focus-visible
   outline: none
   box-shadow: var(--focus-ring)
 
 a:focus-visible
-  border-radius: 4px
+  border-radius: 6px
 
 // ---------------------------------------------------------------------------
-// Form controls
+// Form controls (recessed neon glass wells)
 // ---------------------------------------------------------------------------
 
 button, input, textarea, select
@@ -198,12 +266,13 @@ button, input, textarea, select
 
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"])), textarea, select
   width: 100%
-  min-height: 40px
-  padding: 8px 12px
-  border: 1px solid var(--border-strong)
+  min-height: 42px
+  padding: 9px 13px
+  border: 1px solid var(--border)
   border-radius: var(--radius-sm)
   color: var(--text)
-  background: var(--surface)
+  background: var(--input-bg)
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.14)
   font-size: 0.95rem
   line-height: 1.4
   transition: vars.$transition
@@ -213,7 +282,7 @@ button, input, textarea, select
     opacity: 0.85
 
   &:hover:not(:disabled)
-    border-color: var(--text-3)
+    border-color: var(--border-strong)
 
   &:focus, &:focus-visible
     border-color: var(--primary)
@@ -222,7 +291,7 @@ button, input, textarea, select
 
   &:disabled
     cursor: not-allowed
-    opacity: 0.6
+    opacity: 0.55
     background: var(--surface-2)
 
   &.error, &[aria-invalid="true"]
@@ -241,14 +310,14 @@ textarea
 select
   appearance: none
   padding-right: 36px
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2366777b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238aa3be' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
   background-repeat: no-repeat
   background-position: right 10px center
   cursor: pointer
 
   option
     color: var(--text)
-    background: var(--surface)
+    background: var(--surface-solid)
 
 input[type="checkbox"], input[type="radio"]
   width: 18px
@@ -258,10 +327,10 @@ input[type="checkbox"], input[type="radio"]
   accent-color: var(--primary)
   cursor: pointer
 
-// iOS-style switch: <input type="checkbox" class="switch">
+// Glowing glass switch: <input type="checkbox" class="switch">
 input[type="checkbox"].switch
   position: relative
-  width: 40px
+  width: 44px
   height: 24px
   border-radius: var(--radius-full)
   background: var(--surface-3)
@@ -278,15 +347,15 @@ input[type="checkbox"].switch
     height: 18px
     border-radius: 50%
     background: #fff
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25)
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3)
     transition: transform 0.2s var(--ease)
 
   &:checked
-    background: var(--primary)
-    box-shadow: none
+    background: linear-gradient(135deg, var(--primary), #1ec8e8)
+    box-shadow: 0 0 14px var(--primary-glow)
 
     &::after
-      transform: translateX(16px)
+      transform: translateX(20px)
 
   &:focus-visible
     box-shadow: var(--focus-ring)
@@ -303,7 +372,6 @@ input[type="range"]
 label
   cursor: pointer
 
-// Labelled form field: <label class="field"><span class="field-label">..</span><input/><small class="field-hint">..</small></label>
 .field
   display: grid
   gap: 6px
@@ -334,7 +402,7 @@ label
     min-width: 0
 
 // ---------------------------------------------------------------------------
-// Buttons. Bare <button> renders as a secondary button so legacy markup still looks right.
+// Buttons (Frosted glass + Electric neon primary)
 // ---------------------------------------------------------------------------
 
 button, .btn
@@ -343,12 +411,14 @@ button, .btn
   justify-content: center
   gap: 7px
   min-height: 38px
-  padding: 0 14px
+  padding: 0 15px
   border: 1px solid var(--border-strong)
   border-radius: var(--radius-sm)
   color: var(--text)
-  background: var(--surface)
-  box-shadow: var(--shadow-xs)
+  background: var(--surface-2)
+  backdrop-filter: blur(12px)
+  -webkit-backdrop-filter: blur(12px)
+  box-shadow: var(--shadow-xs), var(--glass-highlight)
   font-size: 0.9rem
   font-weight: 600
   line-height: 1.2
@@ -359,17 +429,18 @@ button, .btn
   transition: vars.$transition
 
   &:hover:not(:disabled)
-    border-color: var(--text-3)
+    border-color: color-mix(in srgb, var(--primary) 50%, var(--border-strong))
     color: var(--text)
     background: var(--surface-hover)
+    box-shadow: var(--shadow-sm), 0 0 16px color-mix(in srgb, var(--primary) 16%, transparent)
     text-decoration: none
 
   &:active:not(:disabled)
-    transform: translateY(1px)
+    transform: translateY(1px) scale(0.99)
 
   &:disabled, &[aria-disabled="true"]
     cursor: not-allowed
-    opacity: 0.5
+    opacity: 0.45
     box-shadow: none
 
   svg
@@ -377,65 +448,76 @@ button, .btn
     font-size: 1.15em
 
 .btn-primary, button.primary
-  border-color: var(--primary)
+  border-color: color-mix(in srgb, var(--primary) 75%, #fff)
   color: var(--on-primary)
-  background: var(--primary)
+  background: linear-gradient(135deg, var(--primary) 0%, #24c6e6 100%)
+  box-shadow: 0 6px 20px var(--primary-glow), inset 0 1px 0 rgba(255, 255, 255, 0.35)
 
   &:hover:not(:disabled)
     border-color: var(--primary-hover)
     color: var(--on-primary)
-    background: var(--primary-hover)
+    background: linear-gradient(135deg, var(--primary-hover) 0%, #3dd4f0 100%)
+    box-shadow: 0 8px 28px var(--primary-glow), 0 0 20px var(--primary-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45)
+    transform: translateY(-1px)
 
 .btn-soft
-  border-color: transparent
+  border-color: color-mix(in srgb, var(--primary) 28%, transparent)
   color: var(--primary-soft-text)
   background: var(--primary-soft)
   box-shadow: none
 
   &:hover:not(:disabled)
-    border-color: transparent
+    border-color: color-mix(in srgb, var(--primary) 50%, transparent)
     color: var(--primary-soft-text)
-    background: color-mix(in srgb, var(--primary) 20%, transparent)
+    background: color-mix(in srgb, var(--primary) 22%, transparent)
+    box-shadow: 0 0 18px color-mix(in srgb, var(--primary) 20%, transparent)
 
 .btn-ghost
   border-color: transparent
   color: var(--text-2)
   background: transparent
+  backdrop-filter: none
+  -webkit-backdrop-filter: none
   box-shadow: none
 
   &:hover:not(:disabled)
-    border-color: transparent
+    border-color: var(--border)
     color: var(--text)
     background: var(--surface-2)
+    box-shadow: none
 
 .btn-danger, button.danger, button.error
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent)
+  border-color: color-mix(in srgb, var(--danger) 38%, transparent)
   color: var(--danger)
-  background: var(--surface)
+  background: var(--danger-soft)
+  box-shadow: none
 
   &:hover:not(:disabled)
     border-color: var(--danger)
     color: #fff
     background: var(--danger)
+    box-shadow: 0 0 20px color-mix(in srgb, var(--danger) 38%, transparent)
 
 .btn-danger-solid
   border-color: var(--danger)
   color: #fff
-  background: var(--danger)
+  background: linear-gradient(135deg, var(--danger), #d92659)
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--danger) 32%, transparent)
 
   &:hover:not(:disabled)
     color: #fff
-    background: color-mix(in srgb, var(--danger) 85%, #000)
+    background: linear-gradient(135deg, #ff7090, var(--danger))
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--danger) 42%, transparent)
 
 .btn-sm
   min-height: 32px
-  padding: 0 10px
+  padding: 0 11px
   font-size: 0.82rem
   border-radius: var(--radius-xs)
 
 .btn-lg
   min-height: 46px
-  padding: 0 20px
+  padding: 0 22px
   font-size: 1rem
   border-radius: var(--radius)
 
@@ -457,6 +539,8 @@ button, .btn
   border: 0
   color: var(--primary)
   background: none
+  backdrop-filter: none
+  -webkit-backdrop-filter: none
   box-shadow: none
   font-weight: 600
 
@@ -464,13 +548,13 @@ button, .btn
     border: 0
     color: var(--primary-hover)
     background: none
+    box-shadow: none
     text-decoration: underline
 
 // ---------------------------------------------------------------------------
 // Layout
 // ---------------------------------------------------------------------------
 
-// Every routed page renders inside <main class="page">.
 .page, main.content
   display: flex
   flex-direction: column
@@ -478,11 +562,11 @@ button, .btn
   width: 100%
   max-width: var(--page-max)
   margin: 0 auto
-  padding: 28px 24px 72px
+  padding: 28px 24px 76px
 
   @media (max-width: vars.$w-mobile)
     gap: 18px
-    padding: 18px 14px 40px
+    padding: 18px 14px 44px
 
 .page-narrow
   max-width: 880px
@@ -528,18 +612,21 @@ button, .btn
   gap: 14px
 
 // ---------------------------------------------------------------------------
-// Surfaces
+// Surfaces — Frosted Glass Panels & Interactive Neon Tiles
 // ---------------------------------------------------------------------------
 
 .card, .panel
+  position: relative
   display: flex
   flex-direction: column
   min-width: 0
-  padding: 20px
+  padding: 22px
   border: 1px solid var(--border)
   border-radius: var(--radius-lg)
   color: var(--text)
   background: var(--surface)
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.4)
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4)
   box-shadow: var(--shadow-sm)
 
   @media (max-width: vars.$w-mobile)
@@ -569,23 +656,26 @@ button, .btn
   cursor: pointer
 
   &:hover
-    border-color: var(--border-strong)
-    box-shadow: var(--shadow-md)
-    transform: translateY(-1px)
+    border-color: color-mix(in srgb, var(--primary) 42%, var(--border-strong))
+    box-shadow: var(--shadow-md), 0 0 22px color-mix(in srgb, var(--primary) 12%, transparent)
+    transform: translateY(-2px)
 
 // Clickable row tile: <a class="tile"><span class="tile-icon tone-teal">..</span><span class="tile-copy"><strong/><small/></span></a>
 .tile
+  position: relative
   display: flex
   align-items: center
   gap: 14px
   min-width: 0
-  min-height: 74px
+  min-height: 76px
   padding: 14px 16px
   border: 1px solid var(--border)
   border-radius: var(--radius-lg)
   color: var(--text)
   background: var(--surface)
-  box-shadow: var(--shadow-xs)
+  backdrop-filter: blur(18px) saturate(1.35)
+  -webkit-backdrop-filter: blur(18px) saturate(1.35)
+  box-shadow: var(--shadow-sm)
   font-weight: 400
   text-align: left
   text-decoration: none
@@ -593,29 +683,35 @@ button, .btn
   transition: vars.$transition
 
   &:hover:not(:disabled)
-    border-color: var(--border-strong)
+    border-color: color-mix(in srgb, var(--primary) 45%, var(--border-strong))
     color: var(--text)
-    background: var(--surface)
-    box-shadow: var(--shadow-md)
+    background: var(--surface-hover)
+    box-shadow: var(--shadow-md), 0 0 22px color-mix(in srgb, var(--primary) 15%, transparent)
     text-decoration: none
-    transform: translateY(-1px)
+    transform: translateY(-2px)
+
+    > .arrow
+      color: var(--primary)
+      transform: translateX(3px)
 
   &:disabled
-    opacity: 0.6
+    opacity: 0.5
 
   > .arrow
     flex: 0 0 auto
     color: var(--text-3)
     font-size: 1.2rem
+    transition: transform 0.2s var(--ease), color 0.2s var(--ease)
 
 .tile-icon
   display: grid
   place-items: center
-  width: 42px
-  height: 42px
-  flex: 0 0 42px
+  width: 44px
+  height: 44px
+  flex: 0 0 44px
+  border: 1px solid transparent
   border-radius: var(--radius)
-  font-size: 1.35rem
+  font-size: 1.38rem
 
 .tile-copy
   display: grid
@@ -636,49 +732,69 @@ button, .btn
 
 .tone-teal
   color: var(--primary)
+  border-color: color-mix(in srgb, var(--primary) 26%, transparent)
   background: var(--primary-soft)
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--primary) 12%, transparent)
 
 .tone-pink
   color: var(--accent)
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent)
   background: var(--accent-soft)
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--accent) 12%, transparent)
 
 .tone-gold
   color: var(--warning)
+  border-color: color-mix(in srgb, var(--warning) 26%, transparent)
   background: var(--warning-soft)
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--warning) 10%, transparent)
 
 .tone-blue
   color: var(--info)
+  border-color: color-mix(in srgb, var(--info) 26%, transparent)
   background: var(--info-soft)
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--info) 12%, transparent)
 
 .tone-violet
-  color: #8b5cd6
-  background: color-mix(in srgb, #8b5cd6 13%, transparent)
+  color: var(--violet)
+  border-color: color-mix(in srgb, var(--violet) 26%, transparent)
+  background: var(--violet-soft)
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--violet) 12%, transparent)
 
 .tone-danger
   color: var(--danger)
+  border-color: color-mix(in srgb, var(--danger) 28%, transparent)
   background: var(--danger-soft)
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--danger) 12%, transparent)
 
 .divider
   width: 100%
   height: 1px
   margin: 4px 0
-  background: var(--border)
+  background: linear-gradient(90deg, transparent, var(--border-strong), transparent)
 
-// Settings list: <div class="setting-group"><div class="setting-row"><div class="setting-text"><strong/><small/></div>control</div></div>
+// Settings list
 .setting-group
   display: grid
   border: 1px solid var(--border)
-  border-radius: var(--radius)
+  border-radius: var(--radius-lg)
   background: var(--surface)
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.35)
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.35)
+  box-shadow: var(--shadow-sm)
+  overflow: hidden
 
 .setting-row
   display: flex
   align-items: center
   justify-content: space-between
   gap: 16px
-  min-height: 60px
-  padding: 14px 16px
+  min-height: 62px
+  padding: 14px 18px
   border-bottom: 1px solid var(--border)
+  transition: background-color 0.18s ease
+
+  &:hover
+    background: color-mix(in srgb, var(--surface-hover) 55%, transparent)
 
   &:last-child
     border-bottom: 0
@@ -721,13 +837,16 @@ button, .btn
 .alert, blockquote
   display: flex
   align-items: flex-start
-  gap: 10px
+  gap: 11px
   margin: 0
-  padding: 12px 14px
-  border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent)
+  padding: 13px 16px
+  border: 1px solid color-mix(in srgb, var(--warning) 34%, transparent)
   border-radius: var(--radius)
   color: var(--text)
-  background: var(--warning-soft)
+  background: color-mix(in srgb, var(--warning-soft) 90%, var(--surface))
+  backdrop-filter: blur(14px)
+  -webkit-backdrop-filter: blur(14px)
+  box-shadow: inset 3px 0 0 var(--warning)
   font-size: 0.9rem
   line-height: 1.55
 
@@ -735,28 +854,31 @@ button, .btn
     flex: 0 0 auto
     margin-top: 2px
     color: var(--warning)
-    font-size: 1.15rem
+    font-size: 1.18rem
 
   p
     margin: 0
 
 .alert-info, blockquote.info
-  border-color: color-mix(in srgb, var(--info) 28%, transparent)
-  background: var(--info-soft)
+  border-color: color-mix(in srgb, var(--info) 32%, transparent)
+  background: color-mix(in srgb, var(--info-soft) 90%, var(--surface))
+  box-shadow: inset 3px 0 0 var(--info)
 
   > svg
     color: var(--info)
 
 .alert-success, blockquote.success
-  border-color: color-mix(in srgb, var(--success) 28%, transparent)
-  background: var(--success-soft)
+  border-color: color-mix(in srgb, var(--success) 32%, transparent)
+  background: color-mix(in srgb, var(--success-soft) 90%, var(--surface))
+  box-shadow: inset 3px 0 0 var(--success)
 
   > svg
     color: var(--success)
 
 .alert-danger, blockquote.error, blockquote.failure
-  border-color: color-mix(in srgb, var(--danger) 30%, transparent)
-  background: var(--danger-soft)
+  border-color: color-mix(in srgb, var(--danger) 34%, transparent)
+  background: color-mix(in srgb, var(--danger-soft) 90%, var(--surface))
+  box-shadow: inset 3px 0 0 var(--danger)
 
   > svg
     color: var(--danger)
@@ -765,8 +887,9 @@ button, .btn
   display: inline-flex
   align-items: center
   gap: 5px
-  min-height: 22px
-  padding: 2px 8px
+  min-height: 24px
+  padding: 2px 9px
+  border: 1px solid var(--border)
   border-radius: var(--radius-full)
   color: var(--text-2)
   background: var(--surface-2)
@@ -776,22 +899,27 @@ button, .btn
   white-space: nowrap
 
   &.primary
+    border-color: color-mix(in srgb, var(--primary) 32%, transparent)
     color: var(--primary-soft-text)
     background: var(--primary-soft)
 
   &.success
+    border-color: color-mix(in srgb, var(--success) 32%, transparent)
     color: var(--success)
     background: var(--success-soft)
 
   &.warning
+    border-color: color-mix(in srgb, var(--warning) 32%, transparent)
     color: var(--warning)
     background: var(--warning-soft)
 
   &.danger
+    border-color: color-mix(in srgb, var(--danger) 32%, transparent)
     color: var(--danger)
     background: var(--danger-soft)
 
   &.accent
+    border-color: color-mix(in srgb, var(--accent) 32%, transparent)
     color: var(--accent)
     background: var(--accent-soft)
 
@@ -805,6 +933,7 @@ button, .btn
 
   &.success
     background: var(--success)
+    box-shadow: 0 0 8px var(--success)
 
 .skeleton
   display: block
@@ -823,20 +952,33 @@ button, .btn
   to
     transform: rotate(360deg)
 
+@keyframes pulse-ring
+  0%
+    transform: scale(0.95)
+    opacity: 0.85
+  70%
+    transform: scale(1.65)
+    opacity: 0
+  100%
+    transform: scale(1.65)
+    opacity: 0
+
 // ---------------------------------------------------------------------------
 // Navigation patterns
 // ---------------------------------------------------------------------------
 
-// Pill-style segmented control: <nav class="segmented"><a class:active>..</a></nav>
 .segmented
   display: inline-flex
   align-items: center
-  gap: 2px
+  gap: 3px
   max-width: 100%
-  padding: 3px
+  padding: 4px
   border: 1px solid var(--border)
   border-radius: var(--radius)
   background: var(--surface-2)
+  backdrop-filter: blur(14px)
+  -webkit-backdrop-filter: blur(14px)
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.15)
   overflow-x: auto
   scrollbar-width: none
 
@@ -851,10 +993,12 @@ button, .btn
     flex: 0 0 auto
     min-height: 34px
     padding: 0 14px
-    border: 0
-    border-radius: calc(var(--radius) - 3px)
+    border: 1px solid transparent
+    border-radius: calc(var(--radius) - 4px)
     color: var(--text-2)
     background: transparent
+    backdrop-filter: none
+    -webkit-backdrop-filter: none
     box-shadow: none
     font-size: 0.88rem
     font-weight: 600
@@ -864,20 +1008,21 @@ button, .btn
     transition: vars.$transition
 
     &:hover:not(:disabled)
-      border: 0
+      border-color: transparent
       color: var(--text)
-      background: color-mix(in srgb, var(--surface) 60%, transparent)
+      background: color-mix(in srgb, var(--surface-3) 55%, transparent)
+      box-shadow: none
       text-decoration: none
 
     &.active, &[aria-selected="true"], &[aria-current="page"]
-      color: var(--text)
-      background: var(--surface)
-      box-shadow: var(--shadow-sm)
+      border-color: color-mix(in srgb, var(--primary) 38%, transparent)
+      color: var(--primary-soft-text)
+      background: color-mix(in srgb, var(--primary) 16%, var(--surface-solid))
+      box-shadow: 0 2px 12px color-mix(in srgb, var(--primary) 20%, transparent), var(--glass-highlight)
 
     &:disabled
       opacity: 0.4
 
-// Underline tabs: <div class="tabs" role="tablist"><button role="tab" aria-selected>..</button></div>
 .tabs
   display: flex
   gap: 4px
@@ -894,12 +1039,14 @@ button, .btn
     align-items: center
     gap: 7px
     flex: 0 0 auto
-    min-height: 42px
-    padding: 0 12px
+    min-height: 44px
+    padding: 0 14px
     border: 0
     border-radius: 0
     color: var(--text-2)
     background: none
+    backdrop-filter: none
+    -webkit-backdrop-filter: none
     box-shadow: none
     font-size: 0.92rem
     font-weight: 600
@@ -909,11 +1056,11 @@ button, .btn
     &::after
       content: ""
       position: absolute
-      right: 8px
+      right: 10px
       bottom: -1px
-      left: 8px
-      height: 2px
-      border-radius: 2px
+      left: 10px
+      height: 2.5px
+      border-radius: 99px
       background: transparent
       transition: vars.$transition
 
@@ -921,17 +1068,19 @@ button, .btn
       border: 0
       color: var(--text)
       background: none
+      box-shadow: none
       text-decoration: none
 
     &.active, &[aria-selected="true"]
       color: var(--primary)
 
       &::after
-        background: var(--primary)
+        background: linear-gradient(90deg, var(--primary), var(--accent))
+        box-shadow: 0 0 12px var(--primary-glow)
 
   .count
     min-width: 20px
-    padding: 1px 6px
+    padding: 1px 7px
     border-radius: var(--radius-full)
     color: var(--text-2)
     background: var(--surface-2)
@@ -949,8 +1098,11 @@ button, .btn
 .table-wrap
   overflow-x: auto
   border: 1px solid var(--border)
-  border-radius: var(--radius)
+  border-radius: var(--radius-lg)
   background: var(--surface)
+  backdrop-filter: blur(var(--glass-blur))
+  -webkit-backdrop-filter: blur(var(--glass-blur))
+  box-shadow: var(--shadow-sm)
 
 table.data-table
   width: 100%
@@ -958,7 +1110,7 @@ table.data-table
   font-size: 0.88rem
 
   th, td
-    padding: 11px 14px
+    padding: 12px 14px
     border-bottom: 1px solid var(--border)
     text-align: left
     white-space: nowrap
@@ -968,26 +1120,28 @@ table.data-table
     top: 0
     color: var(--text-2)
     background: var(--surface-2)
+    backdrop-filter: blur(14px)
     font-size: 0.78rem
     font-weight: 600
+    letter-spacing: 0.02em
 
   tbody tr:last-child td
     border-bottom: 0
 
   tbody tr:hover td
-    background: var(--surface-hover)
+    background: color-mix(in srgb, var(--primary) 6%, var(--surface-hover))
 
   .num
     font-variant-numeric: tabular-nums
     text-align: right
 
-// Portrait / phone layout for wide tables: add class "table-cards" to the table and a data-label to every <td>.
-// Each row becomes a card and every cell a "label ... value" line.
 @media (max-width: 760px)
   .table-wrap:has(> table.data-table.table-cards)
     overflow: visible
     border: 0
     background: none
+    backdrop-filter: none
+    box-shadow: none
 
   table.data-table.table-cards
     display: block
@@ -1002,10 +1156,12 @@ table.data-table
     tr
       display: grid
       gap: 6px
-      padding: 12px 14px
+      padding: 14px
       border: 1px solid var(--border)
       border-radius: var(--radius)
       background: var(--surface)
+      backdrop-filter: blur(16px)
+      box-shadow: var(--shadow-sm)
 
     td
       display: flex
@@ -1036,7 +1192,7 @@ table.data-table
       background: none
 
 // ---------------------------------------------------------------------------
-// Legacy overlay (used by a few settings dialogs) renders as a centered modal.
+// Legacy overlay
 // ---------------------------------------------------------------------------
 
 .overlay
@@ -1048,7 +1204,8 @@ table.data-table
   justify-content: center
   padding: 16px
   background: var(--backdrop)
-  backdrop-filter: blur(4px)
+  backdrop-filter: blur(10px)
+  -webkit-backdrop-filter: blur(10px)
   overflow-y: auto
 
   h2, p
@@ -1062,10 +1219,12 @@ table.data-table
     max-height: calc(100dvh - 32px)
     overflow-y: auto
     padding: 24px
-    border: 1px solid var(--border)
-    border-radius: var(--radius-lg)
+    border: 1px solid var(--border-strong)
+    border-radius: var(--radius-xl)
     color: var(--text)
-    background: var(--surface)
+    background: var(--glass-strong)
+    backdrop-filter: blur(26px) saturate(1.5)
+    -webkit-backdrop-filter: blur(26px) saturate(1.5)
     box-shadow: var(--shadow-lg)
 
 // ---------------------------------------------------------------------------
@@ -1076,47 +1235,56 @@ table.data-table
   position: fixed
   z-index: 130
   max-width: min(320px, calc(100vw - 16px))
-  padding: 6px 10px
+  padding: 7px 11px
+  border: 1px solid var(--border-strong)
   border-radius: var(--radius-sm)
-  color: #f4fbfa
-  background: rgba(20, 32, 35, 0.94)
-  box-shadow: var(--shadow-md)
+  color: #f0f8ff
+  background: rgba(9, 15, 29, 0.92)
+  backdrop-filter: blur(12px)
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), 0 0 14px rgba(53, 240, 222, 0.14)
   font-size: 0.8rem
   line-height: 1.4
   pointer-events: none
 
 // ---------------------------------------------------------------------------
-// Game specific helpers
+// Game specific helpers (Vibrant Neon Arcade Badges)
 // ---------------------------------------------------------------------------
 
-// Difficulty badges: <span class="lv level-N">
 .lv
   display: inline-flex
   align-items: center
   justify-content: center
-  min-width: 38px
-  padding: 1px 7px
+  min-width: 40px
+  padding: 2px 8px
   border-radius: var(--radius-xs)
   color: #fff
-  background: var(--lv-bg, #7d8b8f)
-  font-size: 0.78rem
+  background: var(--lv-bg, #64748b)
+  box-shadow: var(--lv-glow, none)
+  font-size: 0.76rem
   font-weight: 700
   font-variant-numeric: tabular-nums
-  line-height: 1.5
+  line-height: 1.45
+  letter-spacing: 0.01em
 
   &.level-0
-    --lv-bg: #3aa65b
+    --lv-bg: linear-gradient(135deg, #22c55e, #159947)
+    --lv-glow: 0 2px 10px rgba(34, 197, 94, 0.3)
   &.level-1
-    --lv-bg: #d39a14
+    --lv-bg: linear-gradient(135deg, #f59e0b, #d97706)
+    --lv-glow: 0 2px 10px rgba(245, 158, 11, 0.3)
   &.level-2
-    --lv-bg: #e0475f
+    --lv-bg: linear-gradient(135deg, #f43f5e, #e11d48)
+    --lv-glow: 0 2px 10px rgba(244, 63, 94, 0.34)
   &.level-3
-    --lv-bg: #9a4fd0
+    --lv-bg: linear-gradient(135deg, #a855f7, #7c3aed)
+    --lv-glow: 0 2px 12px rgba(168, 85, 247, 0.36)
   &.level-4
-    --lv-bg: #c7a2e8
-    color: #3d1d5c
+    --lv-bg: linear-gradient(135deg, #e9d5ff, #c084fc)
+    --lv-glow: 0 2px 12px rgba(192, 132, 252, 0.4)
+    color: #321057
   &.level-5
-    --lv-bg: linear-gradient(90deg, #ff6aa8, #8b6cff)
+    --lv-bg: linear-gradient(135deg, #ff5ca8, #8b5cf6)
+    --lv-glow: 0 2px 12px rgba(255, 92, 168, 0.36)
 
 .rank-S
   background: vars.$grad-special
@@ -1125,10 +1293,10 @@ table.data-table
   color: transparent
 
 .rank-A
-  color: #e86a6a
+  color: #ff6b8b
 
 .rank-B
-  color: #4c8ee8
+  color: #60b4ff
 
 .text-gradient
   background: vars.$grad-special
@@ -1141,10 +1309,13 @@ table.data-table
 // ---------------------------------------------------------------------------
 
 .eyebrow
+  display: inline-flex
+  align-items: center
+  gap: 6px
   color: var(--primary)
   font-size: 0.72rem
   font-weight: 700
-  letter-spacing: 0.08em
+  letter-spacing: 0.1em
   text-transform: uppercase
 
 .muted
@@ -1215,7 +1386,6 @@ table.data-table
     animation-duration: 0.01ms !important
     animation-iteration-count: 1 !important
 
-// A fieldset used only to disable a group of controls at once, without the browser's box.
 fieldset.plain
   margin: 0
   padding: 0

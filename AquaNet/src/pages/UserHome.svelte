@@ -539,20 +539,34 @@
 @use "../vars"
 
 .profile-hero
+  position: relative
   flex-direction: row
   align-items: center
   gap: 20px
   flex-wrap: wrap
-  background: linear-gradient(120deg, var(--surface) 40%, var(--primary-soft))
+  border-color: var(--border-strong)
+  background: linear-gradient(125deg, color-mix(in srgb, var(--primary) 14%, var(--surface)) 0%, var(--surface) 50%, color-mix(in srgb, var(--accent) 12%, var(--surface)) 100%)
+  overflow: hidden
+
+  &::before
+    content: ""
+    position: absolute
+    top: 0
+    right: 14%
+    left: 14%
+    height: 1.5px
+    background: linear-gradient(90deg, transparent, var(--primary), var(--accent), transparent)
+    opacity: 0.8
+    pointer-events: none
 
   .avatar
-    width: 88px
-    height: 88px
-    flex: 0 0 88px
+    width: 90px
+    height: 90px
+    flex: 0 0 90px
     border-radius: 50%
     object-fit: cover
     background: var(--surface-2)
-    box-shadow: 0 0 0 4px var(--surface), 0 0 0 5px var(--border)
+    box-shadow: 0 0 0 3px var(--surface-solid), 0 0 0 5px color-mix(in srgb, var(--primary) 60%, transparent), 0 0 26px var(--primary-glow)
 
   .identity
     display: grid
@@ -566,7 +580,7 @@
     gap: 10px
     min-width: 0
     margin: 0
-    font-size: clamp(1.4rem, 3vw, 1.9rem)
+    font-size: clamp(1.45rem, 3vw, 1.95rem)
 
   .flag
     flex: 0 0 auto
@@ -605,12 +619,19 @@
 .stat
   display: grid
   align-content: start
-  gap: 2px
-  padding: 14px 16px
+  gap: 3px
+  padding: 16px 18px
   border: 1px solid var(--border)
   border-radius: var(--radius-lg)
   background: var(--surface)
-  box-shadow: var(--shadow-xs)
+  backdrop-filter: blur(var(--glass-blur))
+  -webkit-backdrop-filter: blur(var(--glass-blur))
+  box-shadow: var(--shadow-sm)
+  transition: vars.$transition
+
+  &:hover
+    border-color: var(--border-strong)
+    transform: translateY(-1px)
 
   span
     color: var(--text-2)
@@ -618,7 +639,7 @@
     font-weight: 500
 
   strong
-    font-size: 1.35rem
+    font-size: 1.38rem
     line-height: 1.3
 
   small
@@ -626,12 +647,16 @@
     font-size: 0.8rem
 
   &.primary
-    border-color: color-mix(in srgb, var(--primary) 35%, transparent)
-    background: var(--primary-soft)
+    border-color: color-mix(in srgb, var(--primary) 46%, transparent)
+    background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 18%, var(--surface)), color-mix(in srgb, var(--accent) 10%, var(--surface)))
+    box-shadow: var(--shadow-md), 0 0 24px color-mix(in srgb, var(--primary) 18%, transparent)
 
     strong
-      color: var(--primary-soft-text)
-      font-size: 1.6rem
+      background: vars.$grad-special
+      -webkit-background-clip: text
+      background-clip: text
+      color: transparent
+      font-size: 1.7rem
 
 .overview-grid
   display: grid
@@ -663,20 +688,26 @@
   display: grid
   gap: 2px
   padding: 10px
+  border: 1px solid var(--border)
   border-radius: var(--radius)
   background: var(--surface-2)
   text-align: center
+  transition: vars.$transition
+
+  &:hover
+    border-color: color-mix(in srgb, var(--primary) 35%, var(--border))
+    transform: translateY(-1px)
 
   span
     background: vars.$grad-special
     -webkit-background-clip: text
     background-clip: text
     color: transparent
-    font-size: 0.82rem
+    font-size: 0.84rem
     font-weight: 700
 
   strong
-    font-size: 1.1rem
+    font-size: 1.12rem
 
 .rank-toggle
   align-self: flex-start
@@ -717,12 +748,14 @@
   align-items: center
   gap: 14px
   height: auto
-  min-height: 64px
-  padding: 8px 16px 8px 8px
+  min-height: 68px
+  padding: 10px 18px 10px 12px
   border: 0
   border-bottom: 1px solid var(--border)
   border-radius: 0
   background: transparent
+  backdrop-filter: none
+  -webkit-backdrop-filter: none
   box-shadow: none
   font-weight: 400
   text-align: left
@@ -734,18 +767,24 @@
   &:hover:not(:disabled)
     border: 0
     border-bottom: 1px solid var(--border)
-    background: var(--surface-hover)
+    background: color-mix(in srgb, var(--primary) 7%, var(--surface-hover))
+    box-shadow: inset 3px 0 0 var(--primary)
+
+    > img
+      transform: scale(1.06)
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35)
 
   &:focus-visible
     position: relative
     z-index: 1
 
   > img
-    width: 48px
-    height: 48px
-    flex: 0 0 48px
+    width: 50px
+    height: 50px
+    flex: 0 0 50px
     border-radius: var(--radius-sm)
     object-fit: cover
+    transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease)
 
 .score-main
   display: grid
@@ -800,15 +839,23 @@
   align-items: center
   gap: 12px
   min-width: 0
-  padding: 8px
+  padding: 9px
   border: 1px solid var(--border)
   border-radius: var(--radius)
   background: var(--surface)
+  backdrop-filter: blur(14px)
+  -webkit-backdrop-filter: blur(14px)
+  box-shadow: var(--shadow-xs)
+  transition: vars.$transition
+
+  &:hover
+    border-color: color-mix(in srgb, var(--primary) 40%, var(--border-strong))
+    transform: translateY(-1px)
 
   img
-    width: 44px
-    height: 44px
-    flex: 0 0 44px
+    width: 46px
+    height: 46px
+    flex: 0 0 46px
     border-radius: var(--radius-sm)
     object-fit: cover
 
@@ -917,7 +964,8 @@
   > div
     display: grid
     gap: 2px
-    padding: 10px 12px
+    padding: 11px 13px
+    border: 1px solid var(--border)
     border-radius: var(--radius)
     background: var(--surface-2)
 

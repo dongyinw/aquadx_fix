@@ -26,32 +26,43 @@
 </div>
 
 <style lang="sass">
+  @use "../vars"
+
   .song
     display: flex
     align-items: center
     gap: 12px
     min-width: 0
-    padding: 8px
+    padding: 9px 11px 9px 9px
     border: 1px solid var(--border)
     border-radius: var(--radius)
     background: var(--surface)
-    transition: border-color 0.15s ease, box-shadow 0.15s ease
+    backdrop-filter: blur(16px)
+    -webkit-backdrop-filter: blur(16px)
+    box-shadow: var(--shadow-sm)
+    transition: vars.$transition
 
     &:hover
-      border-color: var(--border-strong)
-      box-shadow: var(--shadow-sm)
+      border-color: color-mix(in srgb, var(--primary) 42%, var(--border-strong))
+      background: var(--surface-hover)
+      box-shadow: var(--shadow-md), 0 0 18px color-mix(in srgb, var(--primary) 14%, transparent)
+      transform: translateY(-2px)
+
+      img
+        transform: scale(1.06)
 
     img
-      width: 52px
-      height: 52px
-      flex: 0 0 52px
+      width: 54px
+      height: 54px
+      flex: 0 0 54px
       border-radius: var(--radius-sm)
       object-fit: cover
+      transition: transform 0.22s var(--ease)
 
   .info
     display: grid
     flex: 1
-    gap: 4px
+    gap: 5px
     min-width: 0
 
   .first-line, .second-line
@@ -75,10 +86,11 @@
     font-weight: 700
 
   .rating
-    padding: 1px 8px
+    padding: 2px 9px
+    border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent)
     border-radius: var(--radius-full)
     color: var(--primary-soft-text)
     background: var(--primary-soft)
-    font-size: 0.8rem
+    font-size: 0.78rem
     font-weight: 700
 </style>

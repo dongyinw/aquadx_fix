@@ -45,11 +45,13 @@
     align-items: center
     gap: 10px
     width: 100%
-    padding: 10px 8px 10px 14px
-    border: 1px solid var(--border)
+    padding: 11px 10px 11px 15px
+    border: 1px solid var(--border-strong)
     border-radius: var(--radius)
     color: var(--text)
-    background: var(--surface)
+    background: var(--glass-strong)
+    backdrop-filter: blur(22px) saturate(1.4)
+    -webkit-backdrop-filter: blur(22px) saturate(1.4)
     box-shadow: var(--shadow-lg)
     font-size: 0.9rem
     pointer-events: auto
@@ -63,19 +65,27 @@
       min-width: 0
       overflow-wrap: anywhere
 
-    &.success > :global(svg)
-      color: var(--success)
-    &.error > :global(svg)
-      color: var(--danger)
-    &.warning > :global(svg)
-      color: var(--warning)
-    &.info > :global(svg)
-      color: var(--info)
+    &.success
+      box-shadow: inset 3px 0 0 var(--success), var(--shadow-lg)
+      > :global(svg)
+        color: var(--success)
+    &.error
+      box-shadow: inset 3px 0 0 var(--danger), var(--shadow-lg)
+      > :global(svg)
+        color: var(--danger)
+    &.warning
+      box-shadow: inset 3px 0 0 var(--warning), var(--shadow-lg)
+      > :global(svg)
+        color: var(--warning)
+    &.info
+      box-shadow: inset 3px 0 0 var(--info), var(--shadow-lg)
+      > :global(svg)
+        color: var(--info)
 
   @media (max-width: vars.$w-tablet)
     .toaster
       right: 50%
-      bottom: calc(76px + env(safe-area-inset-bottom))
+      bottom: calc(86px + env(safe-area-inset-bottom))
       transform: translateX(50%)
       align-items: center
 </style>

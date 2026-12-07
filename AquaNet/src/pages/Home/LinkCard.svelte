@@ -452,20 +452,36 @@
     gap: 12px
 
   .card-tile
+    position: relative
     display: grid
     gap: 14px
-    padding: 16px
-    border: 1px solid var(--border)
+    padding: 18px
+    border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border))
     border-radius: var(--radius-lg)
-    background: linear-gradient(145deg, var(--surface), var(--primary-soft))
+    background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 16%, var(--surface)) 0%, var(--surface) 58%, color-mix(in srgb, var(--info) 12%, var(--surface)) 100%)
+    box-shadow: var(--shadow-sm)
+    overflow: hidden
     transition: vars.$transition
 
+    &::before
+      content: ""
+      position: absolute
+      inset: 0
+      background: linear-gradient(115deg, rgba(255, 255, 255, 0.08) 0%, transparent 42%, transparent 65%, rgba(255, 255, 255, 0.04) 100%)
+      pointer-events: none
+
     &.sn
-      background: linear-gradient(145deg, var(--surface), var(--accent-soft))
+      border-color: color-mix(in srgb, var(--accent) 32%, var(--border))
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--surface)) 0%, var(--surface) 58%, color-mix(in srgb, var(--violet) 14%, var(--surface)) 100%)
 
     &:hover
-      border-color: var(--border-strong)
-      box-shadow: var(--shadow-sm)
+      border-color: color-mix(in srgb, var(--primary) 55%, var(--border-strong))
+      box-shadow: var(--shadow-md), 0 0 22px color-mix(in srgb, var(--primary) 18%, transparent)
+      transform: translateY(-2px)
+
+    &.sn:hover
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong))
+      box-shadow: var(--shadow-md), 0 0 22px color-mix(in srgb, var(--accent) 18%, transparent)
 
   .tile-top
     display: flex

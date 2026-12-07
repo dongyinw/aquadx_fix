@@ -24,6 +24,9 @@
     padding: 40px 20px
     border: 1px dashed var(--border-strong)
     border-radius: var(--radius-lg)
+    background: color-mix(in srgb, var(--surface) 65%, transparent)
+    backdrop-filter: blur(12px)
+    -webkit-backdrop-filter: blur(12px)
     color: var(--text-2)
     text-align: center
 

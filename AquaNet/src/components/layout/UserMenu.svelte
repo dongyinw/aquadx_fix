@@ -89,10 +89,11 @@
     border-radius: 50%
     object-fit: cover
     background: var(--surface-2)
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--primary) 55%, transparent)
 
     &.large
-      width: 40px
-      height: 40px
+      width: 42px
+      height: 42px
 
   .name
     max-width: 130px
@@ -100,17 +101,19 @@
 
   .panel-pop
     position: absolute
-    top: calc(100% + 8px)
+    top: calc(100% + 10px)
     right: 0
     z-index: 60
     display: flex
     flex-direction: column
     gap: 4px
-    width: 280px
-    padding: 8px
-    border: 1px solid var(--border)
+    width: 288px
+    padding: 10px
+    border: 1px solid var(--border-strong)
     border-radius: var(--radius-lg)
-    background: var(--surface)
+    background: var(--glass-strong)
+    backdrop-filter: blur(26px) saturate(1.5)
+    -webkit-backdrop-filter: blur(26px) saturate(1.5)
     box-shadow: var(--shadow-lg)
 
   .identity

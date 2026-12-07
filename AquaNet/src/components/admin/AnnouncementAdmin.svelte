@@ -1,10 +1,11 @@
-<!-- Announcement management: notices shown to players in the bar under the page header. -->
+<!-- Announcement management: notices shown to players in the popup announcement modal and header bell center. -->
 <script lang="ts">
   import { onMount } from "svelte"
   import Icon from "../ui/Icon.svelte"
   import Spinner from "../ui/Spinner.svelte"
   import { ANNOUNCEMENTS } from "../../libs/sdk"
   import type { Announcement, AnnouncementInput, AnnouncementLevel } from "../../libs/sdk"
+  import { refreshAnnouncements } from "../../libs/announcement"
   import { errorMessage, toast } from "../../libs/toast"
   import { confirmDialog } from "../../libs/confirm"
 
@@ -45,7 +46,7 @@
       await ANNOUNCEMENTS.adminSave({ ...form, startDate: serverDate(form.startDate), endDate: serverDate(form.endDate) })
       toast.success("公告已保存")
       form = null
-      await load()
+      await Promise.all([load(), refreshAnnouncements()])
     } catch (e) { toast.error(errorMessage(e)) } finally { saving = false }
   }
 
@@ -53,7 +54,7 @@
     saving = true
     try {
       await ANNOUNCEMENTS.adminSave({ id: item.id, title: item.title, content: item.content, level: item.level, enabled: !item.enabled, startDate: item.startDate, endDate: item.endDate })
-      await load()
+      await Promise.all([load(), refreshAnnouncements()])
     } catch (e) { toast.error(errorMessage(e)) } finally { saving = false }
   }
 
@@ -64,7 +65,7 @@
       await ANNOUNCEMENTS.adminDelete(item.id)
       if (form?.id === item.id) form = null
       toast.success("公告已删除")
-      await load()
+      await Promise.all([load(), refreshAnnouncements()])
     } catch (e) { toast.error(errorMessage(e)) } finally { saving = false }
   }
 
@@ -77,7 +78,7 @@
     <button class="btn-ghost btn-sm" type="button" on:click={load} disabled={loading} title="刷新">{#if loading}<Spinner />{:else}<Icon icon="solar:refresh-bold" />{/if}</button>
     <button class="btn-primary btn-sm" type="button" on:click={create}><Icon icon="solar:add-circle-bold" />发布公告</button>
   </div>
-  <p class="hint">公告会显示在网站每个页面顶部（最多同时展示最新的 5 条），玩家可以关闭看过的公告。</p>
+  <p class="hint">公告会以弹窗形式向玩家推送（未读时自动弹出），玩家点击「我知道了」后不再重复打扰，也可随时通过顶部铃铛按钮再次查看。</p>
 
   {#if form}
     <form class="editor card" on:submit|preventDefault={submit}>

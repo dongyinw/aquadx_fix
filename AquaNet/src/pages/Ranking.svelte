@@ -145,10 +145,10 @@
       border-bottom: 0
 
     &:not(.lb-head):hover
-      background: var(--surface-hover)
+      background: color-mix(in srgb, var(--primary) 7%, var(--surface-hover))
 
     &.me
-      background: var(--primary-soft)
+      background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 18%, transparent), color-mix(in srgb, var(--primary) 6%, transparent))
       box-shadow: inset 3px 0 0 var(--primary)
 
     > :not(.name)
@@ -161,29 +161,37 @@
     position: sticky
     top: var(--nav-height)
     z-index: 2
-    min-height: 42px
+    min-height: 44px
     border-radius: var(--radius-lg) var(--radius-lg) 0 0
     color: var(--text-2)
-    background: var(--surface-2)
+    background: var(--glass-strong)
+    backdrop-filter: blur(18px)
+    -webkit-backdrop-filter: blur(18px)
     font-size: 0.78rem
     font-weight: 600
+    letter-spacing: 0.02em
 
   .medal
     display: inline-grid
     place-items: center
-    width: 28px
-    height: 28px
+    width: 30px
+    height: 30px
     border-radius: 50%
     color: #fff
     font-size: 0.82rem
     font-weight: 700
 
     &.medal-1
-      background: linear-gradient(135deg, #f5c542, #d99a0b)
+      background: linear-gradient(135deg, #fde047, #f59e0b)
+      color: #3b2200
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.5)
     &.medal-2
-      background: linear-gradient(135deg, #c3ccd4, #8d99a5)
+      background: linear-gradient(135deg, #e2e8f0, #94a3b8)
+      color: #0f172a
+      box-shadow: 0 0 14px rgba(148, 163, 184, 0.42)
     &.medal-3
-      background: linear-gradient(135deg, #e3a06d, #b86a32)
+      background: linear-gradient(135deg, #fdba74, #c2410c)
+      box-shadow: 0 0 14px rgba(234, 88, 12, 0.42)
 
   .name
     display: flex
@@ -207,6 +215,7 @@
   .rating
     color: var(--primary)
     font-weight: 700
+    text-shadow: 0 0 14px color-mix(in srgb, var(--primary) 26%, transparent)
 
   .accuracy, .fc, .ap
     color: var(--text-2)
@@ -216,9 +225,11 @@
     position: fixed
     z-index: 110
     padding: 12px 14px
-    border: 1px solid var(--border)
-    border-radius: var(--radius)
-    background: var(--surface)
+    border: 1px solid var(--border-strong)
+    border-radius: var(--radius-lg)
+    background: var(--glass-strong)
+    backdrop-filter: blur(22px) saturate(1.5)
+    -webkit-backdrop-filter: blur(22px) saturate(1.5)
     box-shadow: var(--shadow-lg)
     pointer-events: none
 

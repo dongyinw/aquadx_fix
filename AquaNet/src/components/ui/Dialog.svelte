@@ -118,7 +118,8 @@
     position: absolute
     inset: 0
     background: var(--backdrop)
-    backdrop-filter: blur(3px)
+    backdrop-filter: blur(10px)
+    -webkit-backdrop-filter: blur(10px)
 
   .dialog-container
     position: absolute
@@ -131,16 +132,30 @@
     overscroll-behavior: contain
 
   .dialog-panel
+    position: relative
     display: flex
     flex-direction: column
     width: 100%
     max-height: calc(100dvh - 32px)
-    border: 1px solid var(--border)
-    border-radius: var(--radius-lg)
+    border: 1px solid var(--border-strong)
+    border-radius: var(--radius-xl)
     color: var(--text)
-    background: var(--surface)
+    background: var(--glass-strong)
+    backdrop-filter: blur(28px) saturate(1.5)
+    -webkit-backdrop-filter: blur(28px) saturate(1.5)
     box-shadow: var(--shadow-lg)
     overflow: hidden
+
+    &::before
+      content: ""
+      position: absolute
+      top: 0
+      right: 16%
+      left: 16%
+      height: 1.5px
+      pointer-events: none
+      background: linear-gradient(90deg, transparent, var(--primary), var(--accent), transparent)
+      opacity: 0.75
 
     &:focus
       box-shadow: var(--shadow-lg)
@@ -148,20 +163,20 @@
     &.size-sm
       max-width: 420px
     &.size-md
-      max-width: 560px
+      max-width: 580px
     &.size-lg
-      max-width: 760px
+      max-width: 780px
 
   .dialog-header
     display: flex
     align-items: flex-start
     justify-content: space-between
     gap: 12px
-    padding: 20px 20px 0
+    padding: 22px 22px 0
 
     h2
       margin: 0
-      font-size: 1.12rem
+      font-size: 1.15rem
 
     p
       margin: 4px 0 0
@@ -174,17 +189,17 @@
   .dialog-body
     flex: 1
     min-height: 0
-    padding: 16px 20px 20px
+    padding: 18px 22px 22px
     overflow-y: auto
 
   .dialog-footer
     display: flex
     justify-content: flex-end
     flex-wrap: wrap
-    gap: 8px
-    padding: 14px 20px
+    gap: 10px
+    padding: 14px 22px
     border-top: 1px solid var(--border)
-    background: var(--surface-2)
+    background: color-mix(in srgb, var(--surface-2) 70%, transparent)
 
   @media (max-width: vars.$w-mobile)
     .dialog-container
