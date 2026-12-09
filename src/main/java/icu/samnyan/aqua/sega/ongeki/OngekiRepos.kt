@@ -67,8 +67,10 @@ interface OgkUserEventPointRepo : OngekiUserLinked<UserEventPoint> {
     fun findByUserAndEventId(userData: UserData, eventId: Int): UserEventPoint?
 
     //@Query(value = "SELECT rank from (SELECT user_id , DENSE_RANK() OVER (ORDER BY point DESC) as rank from ongeki_user_event_point where event_id = :eventId) where user_id == :userId limit 1", nativeQuery = true)
-    @Query("SELECT COUNT(u)+1 FROM OngekiUserEventPoint u WHERE u.eventId = :eventId AND u.point > (SELECT u2.point FROM OngekiUserEventPoint u2 WHERE u2.user.id = :userId AND u2.eventId = :eventId)")
-    fun calculateRankByUserAndEventId(userId: Long, eventId: Int): Int
+    // Competition ranking: users with the same point share a rank. Compared by value, because the card ext id
+    // (what the game sends) is not the same as UserData.id.
+    @Query("SELECT COUNT(u)+1 FROM OngekiUserEventPoint u WHERE u.eventId = :eventId AND u.point > :point")
+    fun calculateRank(eventId: Int, point: Long): Int
 }
 
 interface OgkUserGeneralDataRepo : OngekiUserLinked<UserGeneralData> {
@@ -128,6 +130,10 @@ interface OgkUserTechCountRepo : OngekiUserLinked<UserTechCount> {
 
 interface OgkUserTechEventRepo : OngekiUserLinked<UserTechEvent> {
     fun findByUserAndEventId(userData: UserData, eventId: Int): UserTechEvent?
+
+    // Competition ranking by tech score, then platinum score as the tie breaker
+    @Query("SELECT COUNT(u)+1 FROM OngekiUserTechEvent u WHERE u.eventId = :eventId AND (u.totalTechScore > :tech OR (u.totalTechScore = :tech AND u.totalPlatinumScore > :platinum))")
+    fun calculateRank(eventId: Int, tech: Int, platinum: Int): Int
 }
 
 interface OgkUserTradeItemRepo : OngekiUserLinked<UserTradeItem> {

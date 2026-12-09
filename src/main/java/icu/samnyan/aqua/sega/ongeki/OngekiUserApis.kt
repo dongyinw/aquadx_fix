@@ -77,7 +77,7 @@ fun OngekiController.initUser() {
         db.techEvent.findByUser_Card_ExtId(uid).map { mapOf(
             "eventId" to it.eventId,
             "date" to time,
-            "rank" to 1,
+            "rank" to db.techEvent.calculateRank(it.eventId, it.totalTechScore, it.totalPlatinumScore),
             "totalTechScore" to it.totalTechScore,
             "totalPlatinumScore" to it.totalPlatinumScore
         ) }
@@ -90,7 +90,7 @@ fun OngekiController.initUser() {
             "eventId" to it.eventId,
             "type" to 1, // Latest ranking
             "date" to time,
-            "rank" to db.eventPoint.calculateRankByUserAndEventId(uid, it.eventId),
+            "rank" to db.eventPoint.calculateRank(it.eventId, it.point),
             "point" to it.point
         ) }
     }
@@ -152,7 +152,10 @@ fun OngekiController.initUser() {
 		    "dispBP" to 0,
 		    "headphone" to 0,
 		    "banStatus" to 0,
-		    "isWarningConfirmed" to true
+		    "isWarningConfirmed" to true,
+		    "newPlayerRating" to 0,
+		    "lastEmoneyBrand" to 0,
+		    "lastEmoneyCredit" to 0
 	    )
         val o = db.option.findSingleByUser(u)
 
@@ -184,7 +187,8 @@ fun OngekiController.initUser() {
         res
     }
 
-    "GameLogin" { """{"returnCode":"1"}""" }
+    // The client reads returnCode as an int (1 = ok, 100 = ok without lock extension), so it must not be a string
+    "GameLogin" { """{"returnCode":1,"apiName":"GameLoginApi"}""" }
 
     "GetUserRecentRating".unpaged {
         db.generalData.findByUser_Card_ExtIdAndPropertyKey(uid, "recent_rating_list")?.let { recent ->
@@ -198,7 +202,8 @@ fun OngekiController.initUser() {
         }
     }
 
-    "GetUserRivalData" {
+    // The client expects {userId, length, userRivalDataList}, not a bare array
+    "GetUserRivalData".unpaged("userRivalDataList") {
         val idList = (data["userRivalList"] as Collection<JDict>)
             .map { it["rivalUserId"]!!.long }
 
