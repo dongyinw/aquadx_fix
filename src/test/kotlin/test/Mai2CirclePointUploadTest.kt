@@ -22,7 +22,7 @@ class Mai2CirclePointUploadTest : StringSpec({
         `when`(repos.userData).thenReturn(userRepo)
         `when`(userRepo.findByCardExtId(userId)).thenReturn(current)
         doAnswer { it.getArgument<Mai2UserDetail>(0) }.`when`(userRepo).saveAndFlush(any(Mai2UserDetail::class.java))
-        val handler = UpsertUserAllHandler(BasicMapper(), mock(CardService::class.java), repos, mock(Mai2CircleService::class.java), testSwitches(), seeder)
+        val handler = UpsertUserAllHandler(BasicMapper(), mock(CardService::class.java), repos, mock(Mai2CircleService::class.java), mock(icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService::class.java), testSwitches(), seeder)
         handler.handle(mapOf("userId" to userId, "upsertUserAll" to mapOf("userData" to listOf(mapOf("userName" to "TEST")))))
         verify(seeder, times(1)).refreshPlayer(77L)
     }
@@ -36,7 +36,7 @@ class Mai2CirclePointUploadTest : StringSpec({
         `when`(repos.userData).thenReturn(userRepo)
         `when`(userRepo.findByCardExtId(userId)).thenReturn(current)
         doAnswer { it.getArgument<Mai2UserDetail>(0) }.`when`(userRepo).saveAndFlush(any(Mai2UserDetail::class.java))
-        val handler = UpsertUserAllHandler(BasicMapper(), mock(CardService::class.java), repos, circles, testSwitches(), mock(icu.samnyan.aqua.sega.maimai2.Mai2GhostSeeder::class.java))
+        val handler = UpsertUserAllHandler(BasicMapper(), mock(CardService::class.java), repos, circles, mock(icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService::class.java), testSwitches(), mock(icu.samnyan.aqua.sega.maimai2.Mai2GhostSeeder::class.java))
         handler.handle(mapOf(
             "userId" to userId,
             "upsertUserAll" to mapOf(
@@ -68,7 +68,7 @@ class Mai2CirclePointUploadTest : StringSpec({
         `when`(repos.userData).thenReturn(userRepo)
         `when`(userRepo.findByCardExtId(userId)).thenReturn(current)
         doAnswer { it.getArgument<Mai2UserDetail>(0) }.`when`(userRepo).saveAndFlush(any(Mai2UserDetail::class.java))
-        val handler = UpsertUserAllHandler(BasicMapper(), mock(CardService::class.java), repos, circles, testSwitches(), mock(icu.samnyan.aqua.sega.maimai2.Mai2GhostSeeder::class.java))
+        val handler = UpsertUserAllHandler(BasicMapper(), mock(CardService::class.java), repos, circles, mock(icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService::class.java), testSwitches(), mock(icu.samnyan.aqua.sega.maimai2.Mai2GhostSeeder::class.java))
         handler.handle(mapOf("userId" to userId, "upsertUserAll" to mapOf("userData" to listOf(mapOf("userName" to "TEST")))))
         verifyNoInteractions(circles)
     }

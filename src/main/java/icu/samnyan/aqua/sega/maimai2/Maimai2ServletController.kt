@@ -4,6 +4,7 @@ import ext.*
 import icu.samnyan.aqua.net.Fedy
 import icu.samnyan.aqua.net.games.mai2.Maimai2
 import icu.samnyan.aqua.net.games.mai2.circle.Mai2CircleService
+import icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService
 import icu.samnyan.aqua.net.games.mai2.Mai2SocialService
 import icu.samnyan.aqua.net.utils.ApiException
 import icu.samnyan.aqua.net.utils.simpleDescribe
@@ -52,6 +53,7 @@ class Maimai2ServletController(
     val socialService: Mai2SocialService,
     val tournament: Mai2TournamentService,
     val eventManagement: Mai2EventManagement,
+    val festa: Mai2FestaService,
 ): MeowApi(
     serialize = { _, resp -> if (resp is String) resp else resp.toJson() },
     @kotlin.ExperimentalStdlibApi

@@ -11,7 +11,6 @@ import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserItem
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserKaleidx
 import icu.samnyan.aqua.sega.maimai2.model.userdata.UserRegions
 import java.time.LocalDate
-import kotlin.random.Random
 import org.springframework.data.domain.PageRequest
 
 private val ghostServed = Mai2GhostServed()
@@ -66,7 +65,7 @@ fun Maimai2ServletController.initApis() {
     }
 
     // Maimai only request for event type 1
-    "GetGameEvent" { mapOf("type" to 1, "gameEventList" to eventManagement.events()) }
+    "GetGameEvent" { mapOf("type" to 1, "gameEventList" to festa.adjustEvents(eventManagement.events())) }
     "GetGameCharge" static {
         db.gameCharge.findAll().let {
             mapOf(
@@ -538,13 +537,7 @@ fun Maimai2ServletController.initApis() {
         )
     }
 
-    "GetGameFesta" { mapOf(
-        "eventId" to 0,
-        "isRallyPeriod" to false,
-        "isCircleJoinNotAllowed" to false,
-        "jackingFestaSideId" to Random.nextInt(0, 3),
-        "festaSideDataList" to empty,
-    ) }
+    "GetGameFesta" { festa.gameFesta((data["placeId"] as? Number)?.toInt() ?: 0) }
 
     "GetPlaceCircleData" { circleService.gamePlaceCircleData((data["placeId"] as? Number)?.toInt() ?: 0) }
 
@@ -556,30 +549,7 @@ fun Maimai2ServletController.initApis() {
 
     "GetUserCirclePointRanking" { circleService.gameUserCirclePointRanking(uid) }
 
-    "GetUserFesta" static { mapOf(
-        "userFestaData" to mapOf(
-            "eventId" to 0,
-            "circleId" to 0,
-            "festaSideId" to 0,
-            "circleTotalFestaPoint" to 0,
-            "currentTotalFestaPoint" to 0,
-            "circleRankInFestaSide" to 0,
-            "circleRecordDate" to "",
-            "isDailyBonus" to false,
-            "participationRewardGet" to false,
-            "receivedRewardBorder" to 0
-        ),
-        "userResultFestaData" to mapOf(
-            "eventId" to 0,
-            "circleId" to 0,
-            "circleName" to "一緒に歌おう！",
-            "festaSideId" to 0,
-            "circleRankInFestaSide" to 0,
-            "receivedRewardBorder" to 0,
-            "circleTotalFestaPoint" to 0,
-            "resultRewardGet" to false,
-        )
-    ) }
+    "GetUserFesta" { festa.userFesta(uid) }
 
     // NOTE: no-op APIs moved to respect encryption
     "UpsertUserPlaceCircleRegist" static { mapOf( "returnCode" to 0, "apiName" to "com.sega.maimai2servlet.api.UpsertUserPlaceCircleRegistApi") }

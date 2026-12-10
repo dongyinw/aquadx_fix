@@ -10,6 +10,7 @@
   import BindCardAdmin from "../components/admin/BindCardAdmin.svelte"
   import GhostPoolAdmin from "../components/admin/GhostPoolAdmin.svelte"
   import FeatureSwitchAdmin from "../components/admin/FeatureSwitchAdmin.svelte"
+  import FestaAdmin from "../components/admin/FestaAdmin.svelte"
   import NameReviewAdmin from "../components/admin/NameReviewAdmin.svelte"
   import Icon from "../components/ui/Icon.svelte"
   import PageHeader from "../components/ui/PageHeader.svelte"
@@ -31,9 +32,9 @@
   } from "../libs/generalTypes"
 
   type View = "users" | "cards"
-  type Section = "overview" | "tournaments" | "events" | "announcements" | "circles" | "claims" | "bind" | "ghosts" | "switches" | "nameReview" | View
+  type Section = "overview" | "tournaments" | "events" | "announcements" | "circles" | "festa" | "claims" | "bind" | "ghosts" | "switches" | "nameReview" | View
   // Sections that manage their own data and have no user / card list to refresh.
-  const selfManaged: Section[] = ["overview", "tournaments", "events", "announcements", "circles", "claims", "bind", "ghosts", "switches", "nameReview"]
+  const selfManaged: Section[] = ["overview", "tournaments", "events", "announcements", "circles", "festa", "claims", "bind", "ghosts", "switches", "nameReview"]
   type ManagedGame = "mai2" | "chu3" | "ongeki"
 
   USER.ensureLoggedIn()
@@ -464,6 +465,7 @@
     { id: "events", label: "活动管理", icon: "solar:calendar-mark-bold-duotone" },
     { id: "announcements", label: "公告管理", icon: "solar:bell-bing-bold-duotone" },
     { id: "circles", label: "圈子管理", icon: "solar:users-group-rounded-bold-duotone" },
+    { id: "festa", label: "Festa 管理", icon: "solar:flag-bold-duotone" },
     { id: "ghosts", label: "友人对战", icon: "solar:ghost-bold-duotone" },
     { id: "claims", label: "理赔记录", icon: "solar:hand-money-bold-duotone" },
     { id: "nameReview", label: "名称审核", icon: "solar:user-check-rounded-bold-duotone" },
@@ -508,6 +510,8 @@
     <AnnouncementAdmin />
     {:else if section === "circles"}
     <CircleAdmin />
+    {:else if section === "festa"}
+    <FestaAdmin />
     {:else if section === "claims"}
     <ClaimAdmin />
     {:else if section === "bind"}

@@ -10,6 +10,7 @@ import icu.samnyan.aqua.sega.general.BaseHandler
 import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.net.games.mai2.circle.Mai2CircleService
+import icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService
 import icu.samnyan.aqua.sega.maimai2.Mai2GhostSeeder
 import icu.samnyan.aqua.sega.maimai2.Mai2VsGhost
 import icu.samnyan.aqua.sega.maimai2.handler.UploadUserPlaylogHandler.Companion.playBacklog
@@ -31,6 +32,7 @@ class UpsertUserAllHandler(
     val cardService: CardService,
     val repos: Mai2Repos,
     val circles: Mai2CircleService,
+    val festa: Mai2FestaService,
     val features: FeatureSwitches,
     val ghostSeeder: Mai2GhostSeeder,
 ) : BaseHandler {
@@ -80,6 +82,15 @@ class UpsertUserAllHandler(
                 circles.applyUpload(userId, req.userCirclePointDataList, req.userCircleData, req.userCircleChallengeList)
             } catch (e: Exception) {
                 logger.error("Could not save the circle data of user $userId", e)
+            }
+        }
+
+        // Festa points and reward flags of this credit. Like the circle data, it must never fail the save.
+        if (req.userFestaUpdateData != null || req.userResultFestaUpdateData != null) {
+            try {
+                festa.applyUpload(userId, req.userFestaUpdateData, req.userResultFestaUpdateData, u.playCount, u.lastPlaceId)
+            } catch (e: Exception) {
+                logger.error("Could not save the festa data of user $userId", e)
             }
         }
 

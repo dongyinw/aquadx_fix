@@ -17,7 +17,9 @@ class FeatureSwitchesTest : StringSpec({
         val switches = testSwitches()
         Feature.entries.forEach { switches.enabled(it) shouldBe it.defaultOn }
         switches.all()["nameReview"] shouldBe false
-        switches.all().filterKeys { it != "nameReview" }.values.all { it } shouldBe true
+        switches.all()["mai2Festa"] shouldBe false
+        val defaultOff = Feature.entries.filterNot { it.defaultOn }.map { it.key }.toSet()
+        switches.all().filterKeys { it !in defaultOff }.values.all { it } shouldBe true
     }
 
     "a switched off feature is off and the others stay on" {

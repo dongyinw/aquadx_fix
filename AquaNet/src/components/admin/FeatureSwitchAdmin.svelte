@@ -35,6 +35,11 @@
       on: "玩家可以导出自己的游戏存档。",
       off: "数据导出暂停使用：所有游戏的导出都会被拒绝。导入不受影响。",
     },
+    mai2Festa: {
+      icon: "solar:flag-bold-duotone",
+      on: "舞萌机台按「Festa 管理」里的设置开放 Festa：圈子分阵营，玩家游玩累积 Festa 积分。",
+      off: "机台不显示 Festa，也不会累积积分。已有的积分和设置都会保留。",
+    },
   }
 
   let items: FeatureSwitch[] = []
@@ -50,6 +55,9 @@
     // Turning something off affects every player at once, so ask first.
     if (item.key === "nameReview") {
       if (!item.enabled && !await confirmDialog({ title: `打开「${item.label}」`, message: "打开后，全服玩家改名都要经过审核才会生效。随时可以重新关闭。", confirmText: "打开" })) return
+    } else if (item.key === "mai2Festa") {
+      if (!item.enabled && !await confirmDialog({ title: `打开「${item.label}」`, message: "打开后，机台在下次刷新活动列表时开始显示「Festa 管理」里设置的 Festa。随时可以重新关闭。", confirmText: "打开" })) return
+      if (item.enabled && !await confirmDialog({ title: `关闭「${item.label}」`, message: "关闭后机台不再显示 Festa，也不再累积积分。已有积分会保留。", confirmText: "关闭", danger: true })) return
     } else if (item.enabled && !await confirmDialog({ title: `关闭「${item.label}」`, message: `关闭后，全服玩家都不能再使用「${item.label}」。随时可以重新打开。`, confirmText: "关闭", danger: true })) return
     saving = item.key
     try {

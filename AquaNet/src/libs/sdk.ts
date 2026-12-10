@@ -377,6 +377,22 @@ export const FEATURES = {
   adminSet: (key: string, enabled: boolean): Promise<FeatureSwitch[]> => post('/api/v2/admin/switches/set', { key, enabled }),
 }
 
+export type FestaStatus = "upcoming" | "open" | "result" | "ended"
+export interface FestaSide { sideId: number; point: number; percent: number; rank: number; circleCount: number }
+export interface FestaInput {
+  id: number; name: string; openEventId: number; resultEventId: number; sideIds: number[]
+  startDate: string; endDate: string; resultEndDate: string; rallyPeriod: boolean; circleJoinNotAllowed: boolean
+}
+export interface Festa extends FestaInput { status: FestaStatus; circleCount: number; playerCount: number; sides: FestaSide[] }
+export interface FestaCircle { circleId: number; circleName: string; sideId: number; point: number; rank: number; recordDate: string }
+export const FESTA_ADMIN = {
+  list: (): Promise<Festa[]> => post('/api/v2/admin/mai2-festa/list'),
+  save: (festa: FestaInput): Promise<Festa> => post('/api/v2/admin/mai2-festa/save', {}, { json: festa }),
+  remove: (id: number) => post('/api/v2/admin/mai2-festa/delete', { id }),
+  circles: (id: number): Promise<FestaCircle[]> => post('/api/v2/admin/mai2-festa/circles', { id }),
+  setCircleSide: (id: number, circleId: number, sideId: number) => post('/api/v2/admin/mai2-festa/circle-side', { id, circleId, sideId }),
+}
+
 export interface BindGameData { name: string; rating: number; lastLogin: string }
 export interface BindPreview {
   user: { auId: number; username: string; displayName: string; cardCount: number }

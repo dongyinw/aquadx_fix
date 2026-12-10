@@ -26,6 +26,8 @@ class Mai2UserAll {
     var userCirclePointDataList: List<Mai2CirclePointUpload>? = null
     var userCircleData: Mai2CircleDataUpload? = null
     var userCircleChallengeList: List<Mai2CircleChallengeUpload>? = null
+    var userFestaUpdateData: Mai2FestaUpdateUpload? = null
+    var userResultFestaUpdateData: Mai2ResultFestaUpdateUpload? = null
     var userChargeList: List<Mai2UserCharge>? = null
     var userFavoriteList: List<Mai2UserFavorite>? = null
     var userActivityList: List<Mai2UserActivity>? = null
@@ -43,6 +45,26 @@ class Mai2UserAll {
     var isNewFriendSeasonRankingList: String? = null
     var isNewFavoritemusicList: String? = null
     var isNewKaleidxScopeList: String? = null
+}
+
+/** What the cabinet uploads in UpsertUserAll after a festa credit. [festaPoint] is what this credit earned. */
+class Mai2FestaUpdateUpload {
+    var eventId: Int = 0
+    var festaPoint: Int = 0
+    var clearPoint: Int = 0
+    var clearLongMusicCount: Int = 0
+    var rallyPoint: Int = 0
+    var bonusPoint2p: Int = 0
+    var ticketBonusPoint: Int = 0
+    var dailyBonusPoint: Int = 0
+    var participationRewardGet: Boolean = false
+    var receivedRewardBorder: Int = 0
+}
+
+class Mai2ResultFestaUpdateUpload {
+    var eventId: Int = 0
+    var receivedRewardBorder: Int = 0
+    var resultRewardGet: Boolean = false
 }
 
 class Mai2CirclePointUpload {
