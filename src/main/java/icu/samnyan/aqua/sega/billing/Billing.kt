@@ -2,6 +2,7 @@ package icu.samnyan.aqua.sega.billing
 
 import ext.logger
 import ext.toUrl
+import icu.samnyan.aqua.net.games.mai2.Mai2ChimeHttps
 import icu.samnyan.aqua.sega.allnet.AllNetBillingDecoder.decodeBilling
 import jakarta.annotation.PostConstruct
 import jakarta.servlet.http.HttpServletRequest
@@ -39,7 +40,8 @@ class BillingProps {
 class Billing(
     @param:Value("\${server.port}") private val SERVER_PORT: Int,
     val resourceLoader: ResourceLoader,
-    val props: BillingProps
+    val props: BillingProps,
+    val chimeHttps: Mai2ChimeHttps,
 ) {
     lateinit var billingKey: PrivateKey
 
@@ -104,8 +106,10 @@ class Billing(
         override fun customize(server: Server) {
             ServerConnector(server).use { conn ->
                 conn.port = SERVER_PORT
+                // This list replaces Jetty's connectors, so every extra port has to be in it.
+                val chime = listOfNotNull(chimeHttps.connector(server))
                 if (!props.enable) {
-                    server.connectors = arrayOf<Connector>(conn)
+                    server.connectors = (listOf<Connector>(conn) + chime).toTypedArray()
                     return@use
                 }
 
@@ -124,7 +128,7 @@ class Billing(
                     })
                 ).use { httpsConnector ->
                     httpsConnector.port = props.port
-                    server.connectors = arrayOf<Connector>(conn, httpsConnector)
+                    server.connectors = (listOf<Connector>(conn, httpsConnector) + chime).toTypedArray()
                 }
             }
         }

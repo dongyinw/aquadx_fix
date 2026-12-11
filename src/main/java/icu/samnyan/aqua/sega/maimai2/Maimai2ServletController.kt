@@ -33,7 +33,7 @@ import kotlin.reflect.full.declaredMemberProperties
 @RequestMapping(path = [
     "/g/SDGA/{version}/Maimai2Servlet/", "/g/SDGA/{version}",
     "/g/SDEZ/{version}/Maimai2Servlet/", "/g/SDEZ/{version}",
-    //"/g/SDGB/{version}/Maimai2Servlet/", "/g/SDGB/{version}",
+    "/g/SDGB/{version}/Maimai2Servlet/", "/g/SDGB/{version}",
 ])
 class Maimai2ServletController(
     val upsertUserAll: UpsertUserAllHandler,
@@ -81,13 +81,21 @@ class Maimai2ServletController(
         "GetUserFavoriteItemApi")
 
     val members = this::class.declaredMemberProperties
-    val handlers: Map<String, SpecialHandler> = initH + endpointList.associateWith { api ->
+    private val classHandlers: Map<String, SpecialHandler> = endpointList.associateWith { api ->
         val name = api.replace("Api", "").lowercase()
         (members.find { it.name.lowercase() == name } ?: members.find { it.name.lowercase() == name.replace("cm", "") })
             ?.let { (it.call(this) as BaseHandler).toSpecial() }
             ?: initH[api] ?: initH[api.replace("CM", "")]
             ?: throw IllegalArgumentException("Mai2: No handler found for $api")
     }
+
+    // Encrypted clients (SDGA / SDGB) call every API by its obfuscated name, including the ones served by handler classes.
+    @OptIn(ExperimentalStdlibApi::class)
+    private val hashedClassHandlers: Map<String, SpecialHandler> = endpointHash?.let { hash ->
+        classHandlers.flatMap { (api, fn) -> hash(api).map { h -> hashes.getOrPut(api) { mutableListOf() }.add(h); h to fn } }.toMap()
+    } ?: emptyMap()
+
+    val handlers: Map<String, SpecialHandler> = initH + classHandlers + hashedClassHandlers
 
     @API("/{api}")
     fun handle(@PathVariable api: String, @RequestBody data: Map<String, Any>, req: HttpServletRequest): Any {

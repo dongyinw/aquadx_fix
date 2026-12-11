@@ -13,6 +13,7 @@
   import { toast } from "../libs/toast";
   import * as acUrl from "../libs/acUrl";
   import NameReviewPopup from "../components/NameReviewPopup.svelte";
+  import Mai2QrLogin from "../components/Mai2QrLogin.svelte";
 
   USER.ensureLoggedIn();
 
@@ -20,6 +21,7 @@
   let error = "";
   let gameProfiles: CardSummary | null = null;
   let exportLoading = false;
+  let showQr = false;
 
   const gameLabels: Record<GameName, string> = {
     mai2: "舞萌DX",
@@ -125,6 +127,7 @@
     <section class="section">
       <div class="section-header"><div><h2>快捷入口</h2><p>常用功能，一步直达</p></div></div>
       <div class="tile-grid">
+        <button class="tile" type="button" on:click={() => showQr = true}><span class="tile-icon tone-violet"><Icon icon="solar:qr-code-bold-duotone" /></span><span class="tile-copy"><strong>扫码登录</strong><small>舞萌 DX 国服机台出示二维码登录，10 分钟有效</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></button>
         <a class="tile" href={`/u/${me.username}`}><span class="tile-icon tone-teal"><Icon icon="solar:user-circle-bold-duotone" /></span><span class="tile-copy"><strong>我的档案</strong><small>{gameProfiles ? (playedGames.length ? `${playedGames.map(game => gameLabels[game]).join("、")} · Rating 趋势与 B50` : "刷卡游玩一次后即可生成档案") : "正在读取游戏档案…"}</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
         <a class="tile" href="/cards"><span class="tile-icon tone-pink"><Icon icon="solar:card-bold-duotone" /></span><span class="tile-copy"><strong>卡片管理</strong><small>绑定 Access Code 或 FeliCa 卡号</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
         {#if me.canModifyKeychips}
@@ -167,6 +170,7 @@
       <div class="tile-grid">{#each [1, 2, 3, 4] as _}<span class="skeleton" style="height:72px;border-radius:14px"></span>{/each}</div>
     </div>
   {/if}
+  {#if showQr}<Mai2QrLogin on:close={() => showQr = false} />{/if}
 </main>
 
 <StatusOverlays {error} />

@@ -97,6 +97,9 @@ dependencies {
     // Content validation
     implementation("org.apache.tika:tika-core:3.3.1")
 
+    // QR codes for the maimai DX (SDGB) QR login
+    implementation("com.google.zxing:core:3.5.3")
+
     // Serialization (Jackson 3; JSR-310 support is built into jackson-databind 3.x)
     implementation("tools.jackson.module:jackson-module-kotlin:3.2.1")
 
