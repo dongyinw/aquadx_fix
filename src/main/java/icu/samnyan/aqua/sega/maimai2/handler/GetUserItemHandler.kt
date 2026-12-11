@@ -39,12 +39,31 @@ class GetUserItemHandler(
         if (itemUnlock[1].isNullOrEmpty()) logger.warn("Mai2 item info is empty")
     }
 
+    /**
+     * The client asks for items of one kind at a time. `nextIndex` is `kind * MULT + offset`, and the client keeps
+     * requesting with the `nextIndex` we return until it is 0. Cutting big lists (the all-unlock lists have thousands
+     * of entries) into pages keeps each JSON small, so the game does not freeze while parsing one huge response.
+     */
+    private fun page(userId: Long, kind: Int, offset: Int, maxCount: Int, items: List<Any>, tag: String): Map<String, Any> {
+        val from = offset.coerceIn(0, items.size)
+        val to = (from.toLong() + maxOf(maxCount, MIN_PAGE)).coerceAtMost(items.size.toLong()).toInt()
+        val next = if (to >= items.size) 0L else kind * MULT + to
+        logger.info("Response: ${to - from}/${items.size} ${Mai2ItemKind.ALL[kind]?.name} items - $tag" + (if (from > 0) " (from $from)" else ""))
+        return mapOf(
+            "userId" to userId,
+            "nextIndex" to next,
+            "itemKind" to kind,
+            "userItemList" to items.subList(from, to)
+        )
+    }
+
     override fun handle(request: Map<String, Any>): Any {
         val userId = (request["userId"] as Number).toLong()
         val nextIndexVal = (request["nextIndex"] as Number).toLong()
+        val maxCount = (request["maxCount"] as? Number)?.toInt() ?: 0
 
         val kind = (nextIndexVal / MULT).toInt()
-        val kindType = Mai2ItemKind.ALL[kind]?.name
+        val offset = (nextIndexVal % MULT).toInt()
 
         // Aqua Net game unlock feature
         cardRepo.findByExtId(userId)?.aquaUser?.gameOptions?.let { opt ->
@@ -60,27 +79,20 @@ class GetUserItemHandler(
             // If no items are found, disable the unlock feature
             if (items.isNullOrEmpty()) return@let
 
-            logger.info("Response: ${items.size} $kindType items - All unlock")
-            return mapOf(
-                "userId" to userId,
-                "nextIndex" to 0,
-                "itemKind" to kind,
-                "userItemList" to items
-            )
+            return page(userId, kind, offset, maxCount, items, "All unlock")
         }
 
-        return mapOf(
-            "userId" to userId,
-            "nextIndex" to 0,
-            "itemKind" to kind,
-            "userItemList" to repos.userItem.findByUserCardExtIdAndItemKind(userId, kind).apply {
-                forEach { it.isValid = true }
-                logger.info("Response: $size $kindType items - DB") }
-        )
+        // Sort so that the pages stay consistent between requests
+        val items = repos.userItem.findByUserCardExtIdAndItemKind(userId, kind).sortedBy { it.itemId }
+        items.forEach { it.isValid = true }
+        return page(userId, kind, offset, maxCount, items, "DB")
     }
 
     companion object {
         val logger = logger()
         const val MULT = 10000000000L
+
+        /** The client asks for 100 per page, but every page is a round trip, so never go below this */
+        const val MIN_PAGE = 1000
     }
 }
