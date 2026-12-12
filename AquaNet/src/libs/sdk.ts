@@ -377,12 +377,6 @@ export const FEATURES = {
   adminSet: (key: string, enabled: boolean): Promise<FeatureSwitch[]> => post('/api/v2/admin/switches/set', { key, enabled }),
 }
 
-/** A login QR code for maimai DX (SDGB) cabinets connected to this server. */
-export interface Mai2QrCode { content: string; svg: string; expiresAt: number; ttlSeconds: number }
-export const MAI2_QR = {
-  create: (): Promise<Mai2QrCode> => post('/api/v2/game/mai2/qr-login/create'),
-}
-
 export type FestaStatus = "upcoming" | "open" | "result" | "ended"
 export interface FestaSide { sideId: number; point: number; percent: number; rank: number; circleCount: number }
 export interface FestaInput {
