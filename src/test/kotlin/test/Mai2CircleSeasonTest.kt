@@ -57,6 +57,7 @@ private class CircleWorld(today: String = "2026-12-02T10:00:00") {
     }
     val challengeRepo = mock(Mai2CircleChallengeRepo::class.java).also { r ->
         `when`(r.findByCircleId(anyLong())).thenAnswer { challengeRows.firstOrNull { x -> x.circleId == it.getArgument<Long>(0) } }
+        `when`(r.findUpdateDate(anyLong())).thenAnswer { challengeRows.firstOrNull { x -> x.circleId == it.getArgument<Long>(0) }?.updateDate }
         `when`(r.save(any(Mai2CircleChallengeEntity::class.java))).thenAnswer {
             val row = it.getArgument<Mai2CircleChallengeEntity>(0)
             if (row !in challengeRows) challengeRows.add(row)
@@ -281,6 +282,26 @@ class Mai2CircleSeasonTest : StringSpec({
         // An upload for an old challenge is ignored.
         w.service.applyUpload(2, null, null, listOf(Mai2CircleChallengeUpload().apply { circleId = c.id; updateDate = "2026-11-01 00:00:00"; achievement = 9_000_000 }))
         b.challengeAchievement shouldBe 4_000_000
+    }
+
+    "members asking at the same moment get one and the same challenge" {
+        val w = CircleWorld()
+        val c = w.circle("A", 1); (1L..8L).forEach { w.member(c, it, 0, DEC) }
+        val music = w.repos.userMusicDetail
+        // Slow enough that every request arrives while the first one is still choosing a song.
+        doAnswer { Thread.sleep(200); (1..50).toList() }.`when`(music).playedMusicIds(anyCollection())
+        w.season.ensureSettled()
+        val start = java.util.concurrent.CountDownLatch(1)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(8)
+        val songs = (1L..8L).map { id -> pool.submit<Any?> {
+            start.await()
+            (w.service.gameUserCircleChallenge(id)["circleCircleChallenge"] as Map<*, *>)["musicId"]
+        } }
+        start.countDown()
+        songs.map { it.get() }.toSet().size shouldBe 1
+        pool.shutdown()
+        w.challengeRows.size shouldBe 1
+        verify(music, times(1)).playedMusicIds(anyCollection())
     }
 
     "a new challenge starts everyone from zero" {

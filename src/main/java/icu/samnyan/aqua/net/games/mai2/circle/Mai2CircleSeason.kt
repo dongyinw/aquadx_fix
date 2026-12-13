@@ -12,6 +12,8 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
+import org.springframework.data.repository.query.Param
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
@@ -62,6 +64,9 @@ interface Mai2CircleResultRepo : JpaRepository<Mai2CircleResultEntity, Long> {
 
 interface Mai2CircleChallengeRepo : JpaRepository<Mai2CircleChallengeEntity, Long> {
     fun findByCircleId(circleId: Long): Mai2CircleChallengeEntity?
+    /** Only the date, which unlike the entity is always read from the database again. */
+    @Query("select c.updateDate from Mai2CircleChallengeEntity c where c.circleId = :circleId")
+    fun findUpdateDate(@Param("circleId") circleId: Long): String?
 }
 
 /**
@@ -250,17 +255,37 @@ class Mai2CircleSeasonService(
 
     // ---- circle challenge ----
 
-    /** The challenge the circle is working on, starting a new one when the last one has run out. Null while there is no song to pick. */
-    fun challengeOf(circle: Mai2CircleEntity): Mai2CircleChallengeEntity? {
+    /** The challenge the circle is working on. Null while there was no song to pick. Call [ensureChallenge] before. */
+    fun challengeOf(circle: Mai2CircleEntity): Mai2CircleChallengeEntity? = challenges.findByCircleId(circle.id)
+
+    private val challengeLock = Any()
+
+    private fun needsChallenge(circleId: Long) =
+        challenges.findUpdateDate(circleId)?.let { Mai2CircleRules.challengeOver(it, now()) } ?: true
+
+    /**
+     * Starts a new challenge when the circle has none or the last one has run out. Members can ask at the same time,
+     * so this is done by one request at a time and committed before the next one looks. Like [ensureSettled], call it
+     * before the caller's own transaction.
+     */
+    fun ensureChallenge(circle: Mai2CircleEntity) {
+        if (!needsChallenge(circle.id)) return
+        try {
+            synchronized(challengeLock) { tx.executeWithoutResult { _ -> if (needsChallenge(circle.id)) startChallenge(circle) } }
+        } catch (e: Exception) {
+            log.error("Could not start a challenge for circle ${circle.id}", e)
+        }
+    }
+
+    private fun startChallenge(circle: Mai2CircleEntity) {
         val current = challenges.findByCircleId(circle.id)
-        if (current != null && !Mai2CircleRules.challengeOver(current.updateDate, now())) return current
-        val music = pickChallengeMusic(circle, current?.musicId) ?: return current
+        val music = pickChallengeMusic(circle, current?.musicId) ?: return
         val next = (current ?: Mai2CircleChallengeEntity(circleId = circle.id)).also {
             it.updateDate = Mai2CircleRules.dayKey(now().toLocalDate())
             it.musicId = music
             it.rewardStatus = false
         }
-        return challenges.save(next)
+        challenges.save(next)
     }
 
     /** Songs the members proposed after their last credits come first; without any, a song a member has played. */

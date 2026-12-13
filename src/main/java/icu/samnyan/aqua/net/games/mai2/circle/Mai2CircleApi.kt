@@ -186,6 +186,13 @@ class Mai2CircleService(
         return tx.execute { block() } as T
     }
 
+    /** Like [settled], for blocks that show the circle challenge of the player: starts the next one first if it is due. */
+    private fun <T> withChallenge(extId: Long, block: () -> T): T {
+        season.ensureSettled()
+        members.findByAimeExtId(extId)?.let { circles.findById(it.circleId).orElse(null) }?.takeIf { !it.isPlace }?.let(season::ensureChallenge)
+        return settled(block)
+    }
+
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
     private fun nowString() = LocalDateTime.now().format(dateFormat)
@@ -259,7 +266,7 @@ class Mai2CircleService(
     // The login check writes to the session, so it stays out of the transaction: the website sends several requests at
     // once, and their transactions would run into each other there.
     fun userCircleInfo(token: String, aimeId: String): Map<String, Any?> =
-        withPlayer(token, aimeId) { card, _, userName -> settled { circleInfoOf(card, userName) } }
+        withPlayer(token, aimeId) { card, _, userName -> withChallenge(card.extId) { circleInfoOf(card, userName) } }
 
     private fun circleInfoOf(card: Card, userName: String): Map<String, Any?> {
         val member = members.findByAimeExtId(card.extId)
@@ -486,7 +493,7 @@ class Mai2CircleService(
         return mapOf("returnCode" to 0, "circleId" to (circle?.id ?: 0L), "aggrDate" to "")
     }
 
-    fun gameUserCircleChallenge(extId: Long): Map<String, Any?> = settled { challengeOf(extId) }
+    fun gameUserCircleChallenge(extId: Long): Map<String, Any?> = withChallenge(extId) { challengeOf(extId) }
 
     private fun challengeOf(extId: Long): Map<String, Any?> {
         val none = mapOf("userId" to extId, "userCircleChallenge" to null, "circleCircleChallenge" to null, "achievement" to 0)
