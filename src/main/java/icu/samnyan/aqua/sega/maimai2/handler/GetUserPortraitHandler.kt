@@ -37,12 +37,12 @@ class GetUserPortraitHandler(
 
         try {
             val filePath = Paths.get(portraitPath, profilePicture)
-            val buffer = ByteArray(10240)
 
             FileInputStream(filePath.toFile()).use { stream ->
-                while (stream.available() > 0) {
-                    val read = stream.read(buffer, 0, 10240)
-                    val buf = if (read == 10240) buffer else Arrays.copyOfRange(buffer, 0, read)
+                while (true) {
+                    // Every part but the last has to be full, which a plain read() does not promise.
+                    val buf = stream.readNBytes(10240)
+                    if (buf.isEmpty()) break
 
                     list.add(Mai2UserPortrait().apply {
                         userId = uid

@@ -1,14 +1,16 @@
 package icu.samnyan.aqua.sega.maimai2.handler
 
 import com.querydsl.jpa.impl.JPAQueryFactory
+import ext.jstNow
 import ext.logger
 import ext.thread
 import icu.samnyan.aqua.sega.allnet.TokenChecker
 import icu.samnyan.aqua.sega.general.BaseHandler
 import icu.samnyan.aqua.sega.maimai2.model.userdata.QMai2UserPlaylog
+import org.springframework.boot.context.event.ApplicationReadyEvent
+import org.springframework.context.event.EventListener
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.concurrent.Volatile
 
@@ -24,17 +26,15 @@ class GetGameRankingHandler(
     @Volatile
     private var musicRankingCache: List<MusicRankingItem> = emptyList()
 
-    init {
-        // To make sure the cache is initialized before the first request,
-        // not using `initialDelay = 0` in `@Scheduled`.
-        thread { refreshMusicRankingCache() }
-    }
+    /** Fills the cache once the application is up; the query can take a while, so startup does not wait for it. */
+    @EventListener(ApplicationReadyEvent::class)
+    fun onStart() { thread { refreshMusicRankingCache() } }
 
     // Refreshed once a day (04:00 Asia/Shanghai by default) so the in-game ranking stays fixed for the whole day.
     @Scheduled(cron = "\${game.maimai2.music-ranking-cron:0 0 4 * * *}", zone = "\${game.maimai2.music-ranking-zone:Asia/Shanghai}")
-    private fun refreshMusicRankingCache() {
+    fun refreshMusicRankingCache() {
         // Get the play count of each music in the last N days
-        val queryAfter = LocalDateTime.now().minusDays(LOOK_BACK_DAYS)
+        val queryAfter = jstNow().minusDays(LOOK_BACK_DAYS)
         val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         val queryAfterStr = queryAfter.format(formatter)
 

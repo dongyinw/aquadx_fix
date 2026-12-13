@@ -19,6 +19,12 @@ class GetUserCharacterHandler(
 ) : BaseHandler {
     val charaIds = maimai2.itemMapping[Mai2ItemKind.chara.name]?.map { it.key.int() } ?: emptyList()
 
+    // Creating thousands of entities for every login is slow, so these are shared and must never be modified.
+    private val defaults = template(1)
+    private val defaultsMaxLevel = template(MAX_LEVEL)
+
+    private fun template(lv: Int) = charaIds.associateWith { Mai2UserCharacter().apply { characterId = it; level = lv } }
+
     init {
         if (charaIds.isEmpty()) logger.warn("Mai2 item info is empty")
     }
@@ -26,12 +32,11 @@ class GetUserCharacterHandler(
     override fun handle(request: Map<String, Any>): Any {
         val userId = (request["userId"] as Number).toLong()
         val gameOptions = cardRepo.findByExtId(userId)?.aquaUser?.gameOptions
-        val userCharacterList = repos.userCharacter.findByUser_Card_ExtId(userId)
-            .let { if (gameOptions?.mai2UnlockChara != true) it else (
-                       charaIds.associateWith { Mai2UserCharacter().apply { characterId = it; level = 1 } } +
-                       it.associateBy { it.characterId }
-                   ).values }
-            .let { if (gameOptions?.mai2UnlockCharaMaxLevel != true) it else it.mapApply { level = 9999 } }
+        val maxLevel = gameOptions?.mai2UnlockCharaMaxLevel == true
+        val owned = repos.userCharacter.findByUser_Card_ExtId(userId)
+            .let { if (maxLevel) it.mapApply { level = MAX_LEVEL } else it }
+        val userCharacterList = if (gameOptions?.mai2UnlockChara != true) owned else
+            ((if (maxLevel) defaultsMaxLevel else defaults) + owned.associateBy { it.characterId }).values
 
         return mapOf(
             "userId" to userId,
@@ -41,5 +46,6 @@ class GetUserCharacterHandler(
 
     companion object {
         val logger = logger()
+        const val MAX_LEVEL = 9999
     }
 }

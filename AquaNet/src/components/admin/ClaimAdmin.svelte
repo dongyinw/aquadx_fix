@@ -8,7 +8,8 @@
 
   let entries: ClaimLogEntry[] = []
   let query = ""
-  let kind: "" | "score" | "mile" = ""
+  let kind: "" | "score" | "mile" | "import" = ""
+  const kindNames: Record<string, string> = { score: "补传成绩", mile: "舞里程", import: "导入成绩" }
   let loading = false
 
   $: filtered = entries.filter(entry => (!kind || entry.kind === kind)
@@ -30,12 +31,12 @@
   <p class="hint">玩家通过「创哥理赔」补传成绩、修改舞里程的最近 300 条记录。发现滥用可在用户管理里封禁对应账号。</p>
   <div class="search">
     <Icon icon="solar:magnifer-bold-duotone" /><input type="search" bind:value={query} placeholder="搜索玩家名、用户 ID 或内容" aria-label="搜索理赔记录" />
-    <select bind:value={kind} aria-label="类型"><option value="">全部</option><option value="score">补传成绩</option><option value="mile">舞里程</option></select>
+    <select bind:value={kind} aria-label="类型"><option value="">全部</option><option value="score">补传成绩</option><option value="mile">舞里程</option><option value="import">导入成绩</option></select>
     <span>{filtered.length} 条</span>
   </div>
   <div class="table-wrap"><table class="data-table table-cards"><thead><tr><th>时间</th><th>玩家</th><th>类型</th><th>内容</th><th>修改前</th><th>修改后</th></tr></thead><tbody>
     {#each filtered as entry (entry.id)}
-      <tr><td data-label="时间">{entry.createdAt}</td><td data-label="玩家">{entry.userName}{#if entry.userId}<small> #{entry.userId}</small>{/if}</td><td data-label="类型">{entry.kind === "score" ? "补传成绩" : "舞里程"}</td><td data-label="内容" class="detail">{entry.detail}</td><td data-label="修改前">{entry.oldValue}</td><td data-label="修改后">{entry.newValue}</td></tr>
+      <tr><td data-label="时间">{entry.createdAt}</td><td data-label="玩家">{entry.userName}{#if entry.userId}<small> #{entry.userId}</small>{/if}</td><td data-label="类型">{kindNames[entry.kind] ?? entry.kind}</td><td data-label="内容" class="detail">{entry.detail}</td><td data-label="修改前">{entry.oldValue}</td><td data-label="修改后">{entry.newValue}</td></tr>
     {:else}<tr><td colspan="6" data-label="">{loading ? "加载中" : "暂无记录"}</td></tr>{/each}
   </tbody></table></div>
 </section>

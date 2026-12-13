@@ -26,7 +26,7 @@ import java.time.format.DateTimeFormatter
 @MappedSuperclass
 open class Mai2UserEntity : BaseEntity(), IUserEntity<Mai2UserDetail> {
     @JsonIgnore
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "user_id")
     override var user: Mai2UserDetail = Mai2UserDetail()
@@ -207,7 +207,8 @@ class Mai2UserGhost {
     var musicId = 0
     var difficulty = 0
     var version = 0
-    var resultBitList: List<Byte>? = null
+    /** Unsigned bytes, 0..255. */
+    var resultBitList: List<Int>? = null
     var resultNum = 0
     var achievement = 0
 }
@@ -488,10 +489,11 @@ class Mai2UserPlaylog : Mai2UserEntity(), IGenericGamePlaylog {
     var extBool3 = false  // Track Skip
 
     override val isFullCombo: Boolean
-        get() = maxCombo == totalCombo
+        get() = totalCombo > 0 && maxCombo == totalCombo
 
+    // A skipped track has no judgements at all, so "no greats or misses" alone is not enough.
     override val isAllPerfect: Boolean
-        get() = tapMiss + tapGood + tapGreat == 0 &&
+        get() = isFullCombo && tapMiss + tapGood + tapGreat == 0 &&
             holdMiss + holdGood + holdGreat == 0 &&
             slideMiss + slideGood + slideGreat == 0 &&
             touchMiss + touchGood + touchGreat == 0 &&

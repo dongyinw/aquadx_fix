@@ -15,6 +15,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
 import java.time.LocalDate
@@ -170,7 +171,8 @@ class Mai2CircleSeasonService(
     @Value("\${game.circle.zone:Asia/Shanghai}") zone: String,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val tx = TransactionTemplate(txManager)
+    /** Always its own transaction: [settledMonth] is remembered right after it, so no caller may still undo it. */
+    private val tx = TransactionTemplate(txManager).apply { propagationBehavior = TransactionDefinition.PROPAGATION_REQUIRES_NEW }
 
     /** Replaceable for tests. */
     internal var clock: Clock = Clock.system(ZoneId.of(zone))
@@ -189,9 +191,16 @@ class Mai2CircleSeasonService(
     @EventListener(ApplicationReadyEvent::class)
     fun onStart() = ensureSettled()
 
-    /** Settles every finished month that is still open. Cheap when nothing changed, so call it freely. */
-    @Synchronized
+    /**
+     * Settles every finished month that is still open. Cheap when nothing changed, so call it freely, but before the
+     * caller's own transaction: one that is already open may keep reading, and saving, the members as they were before.
+     */
     fun ensureSettled() {
+        if (settledMonth != currentMonth()) settle()
+    }
+
+    @Synchronized
+    private fun settle() {
         val current = currentMonth()
         if (settledMonth == current) return
         try {
@@ -237,7 +246,7 @@ class Mai2CircleSeasonService(
     }
 
     /** What this circle's members scored together in the running month. */
-    fun currentTotal(circleId: Long): Int = members.findAllByCircleId(circleId).sumOf { it.point }
+    fun currentTotal(circleId: Long): Int = members.sumPoint(circleId).toInt()
 
     // ---- circle challenge ----
 
@@ -257,6 +266,7 @@ class Mai2CircleSeasonService(
     /** Songs the members proposed after their last credits come first; without any, a song a member has played. */
     private fun pickChallengeMusic(circle: Mai2CircleEntity, previous: Int?): Int? {
         val all = members.findAllByCircleId(circle.id)
+        if (all.isEmpty()) return null
         fun choose(pool: Collection<Int>): Int? =
             pool.filter { it != previous }.ifEmpty { pool }.toList().let { if (it.isEmpty()) null else it[Random.nextInt(it.size)] }
         choose(all.map { it.challengeCandidate }.filter { it in 1 until 100000 }.toSet())?.let { return it }

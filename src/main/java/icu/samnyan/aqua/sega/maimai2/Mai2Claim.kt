@@ -10,8 +10,13 @@ import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserClaimLog
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserDetail
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserMusicDetail
+import jakarta.persistence.EntityManager
+import jakarta.persistence.LockModeType
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.data.domain.PageRequest
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDateTime
 
 /**
@@ -23,6 +28,7 @@ import java.time.LocalDateTime
 object Mai2Claim {
     const val KIND_SCORE = "score"
     const val KIND_MILE = "mile"
+    const val KIND_IMPORT = "import"
     const val MAX_MILE = 99999
     const val MAX_ACHIEVEMENT = 1010000
     const val MAX_DX_SCORE = 9999
@@ -49,6 +55,11 @@ object Mai2Claim {
     fun validate(meta: GenericMusicMeta?, i: ScoreInput): String? = when {
         meta == null || i.musicId !in 1 until 100000 -> "找不到这首歌"
         i.level !in 0..4 || meta.notes.getOrNull(i.level)?.lv == null -> "这首歌没有所选难度"
+        else -> validateResult(i)
+    }
+
+    /** Like [validate], but only looks at whether the numbers can belong together. */
+    fun validateResult(i: ScoreInput): String? = when {
         i.achievement !in 0..MAX_ACHIEVEMENT -> "达成率必须在 0% 到 101% 之间"
         i.deluxscore !in 0..MAX_DX_SCORE -> "DX 分数不合理"
         i.comboStatus !in 0..MAX_STATUS || i.syncStatus !in 0..MAX_STATUS -> "FC/AP 或 FS/FDX 状态不合法"
@@ -83,9 +94,25 @@ class Mai2ClaimService(
     val repos: Mai2Repos,
     val maimai2: Maimai2,
     val features: FeatureSwitches,
+    private val em: EntityManager,
+    txManager: PlatformTransactionManager,
     @Value("\${game.maimai2.claim.score-daily-limit:20}") val scoreDailyLimit: Int,
     @Value("\${game.maimai2.claim.mile-daily-limit:3}") val mileDailyLimit: Int,
 ) {
+    private val tx = TransactionTemplate(txManager)
+
+    /**
+     * Runs [block] in its own transaction that starts by locking the player's row. Two claims sent at the same time
+     * run one after the other, so the second one sees the first one's log entry when it checks the daily limit.
+     * Must not be called inside another transaction: that one could have read the old count before the lock.
+     */
+    private fun <T : Any> exclusively(user: Mai2UserDetail, block: (Mai2UserDetail) -> T): T = tx.execute {
+        // The lock has to be the first thing read: after any other read, MariaDB refuses a row that was changed while waiting.
+        val locked = em.find(Mai2UserDetail::class.java, user.id, LockModeType.PESSIMISTIC_WRITE) ?: (404 - "Maimai DX profile not found")
+        em.refresh(locked)
+        block(locked)
+    }
+
     private fun startOfToday(): LocalDateTime = jstNow().toLocalDate().atStartOfDay()
 
     private fun used(user: Mai2UserDetail, kind: String) =
@@ -106,6 +133,10 @@ class Mai2ClaimService(
         "mileLimit" to mileDailyLimit,
     )
 
+    /** Records a best-score import, which can raise scores like a claim does, for the admins to review. */
+    fun logImport(user: Mai2UserDetail, changed: Int, skipped: Int) =
+        log(user, Mai2Claim.KIND_IMPORT, 0, 0, 0, changed, "导入成绩：写入 $changed 项，忽略不合法 $skipped 项")
+
     private fun log(user: Mai2UserDetail, kind: String, musicId: Int, level: Int, old: Int, new: Int, detail: String) {
         repos.userClaimLog.save(Mai2UserClaimLog().also {
             it.user = user
@@ -119,7 +150,7 @@ class Mai2ClaimService(
         })
     }
 
-    fun claimMile(user: Mai2UserDetail, point: Int): Map<String, Any?> {
+    fun claimMile(profile: Mai2UserDetail, point: Int): Map<String, Any?> = exclusively(profile) { user ->
         requireUsable(user)
         if (point !in 0..Mai2Claim.MAX_MILE) 400 - "舞里程必须在 0 到 ${Mai2Claim.MAX_MILE} 之间"
         if (point == user.point) 400 - "舞里程没有变化"
@@ -131,10 +162,10 @@ class Mai2ClaimService(
         user.totalPoint = maxOf(user.totalPoint, point)
         repos.userData.save(user)
         log(user, Mai2Claim.KIND_MILE, 0, 0, old, point, "舞里程 $old -> $point")
-        return status(user)
+        status(user)
     }
 
-    fun claimScore(user: Mai2UserDetail, input: Mai2Claim.ScoreInput): Map<String, Any?> {
+    fun claimScore(profile: Mai2UserDetail, input: Mai2Claim.ScoreInput): Map<String, Any?> = exclusively(profile) { user ->
         requireUsable(user)
         Mai2Claim.validate(maimai2.musicMapping[input.musicId], input)?.let { 400 - it }
 
@@ -149,10 +180,10 @@ class Mai2ClaimService(
         val name = maimai2.musicMapping[input.musicId]?.name ?: input.musicId.toString()
         log(user, Mai2Claim.KIND_SCORE, input.musicId, input.level, oldAchievement, merged.achievement,
             "$name Lv${input.level} 达成率 ${input.achievement} DX ${input.deluxscore} combo ${input.comboStatus} sync ${input.syncStatus}（原：$before）")
-        return status(user)
+        status(user)
     }
 
-    fun recent() = repos.userClaimLog.findTop300ByOrderByIdDesc().map {
+    fun recent() = repos.userClaimLog.findRecentWithUser(PageRequest.of(0, 300)).map {
         mapOf(
             "id" to it.id,
             "createdAt" to it.createdAt.toString().replace('T', ' '),

@@ -13,16 +13,11 @@ import io.kotest.matchers.shouldBe
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.*
-import org.springframework.transaction.PlatformTransactionManager
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Optional
-
-private fun transactionManager() = mock(PlatformTransactionManager::class.java).also {
-    `when`(it.getTransaction(any())).thenReturn(org.springframework.transaction.support.SimpleTransactionStatus())
-}
 
 private const val NOV = "2026-11-01 00:00:00"
 private const val DEC = "2026-12-01 00:00:00"
@@ -47,6 +42,7 @@ private class CircleWorld(today: String = "2026-12-02T10:00:00") {
         `when`(r.findByCircleIdOrderByPointDescJoinedAtAsc(anyLong())).thenAnswer {
             members.filter { m -> m.circleId == it.getArgument<Long>(0) }.sortedWith(compareByDescending<Mai2CircleMemberEntity> { m -> m.point }.thenBy { m -> m.joinedAt })
         }
+        `when`(r.sumPoint(anyLong())).thenAnswer { members.filter { m -> m.circleId == it.getArgument<Long>(0) }.sumOf { m -> m.point.toLong() } }
         `when`(r.findByPointMonth(anyString())).thenAnswer { members.filter { m -> m.pointMonth == it.getArgument<String>(0) } }
         `when`(r.oldestPendingMonth(anyString())).thenAnswer {
             members.map { m -> m.pointMonth }.filter { m -> m.isNotEmpty() && m < it.getArgument<String>(0) }.minOrNull()
@@ -74,9 +70,10 @@ private class CircleWorld(today: String = "2026-12-02T10:00:00") {
         `when`(r.userMusicDetail).thenReturn(music)
         `when`(music.playedMusicIds(anyCollection())).thenAnswer { call -> call.getArgument<Collection<Long>>(0).flatMap { id -> played[id].orEmpty() } }
     }
-    val season = Mai2CircleSeasonService(repos, circleRepo, memberRepo, resultRepo, challengeRepo, transactionManager(), "Asia/Shanghai")
+    val season = Mai2CircleSeasonService(repos, circleRepo, memberRepo, resultRepo, challengeRepo, testTransactions(), "Asia/Shanghai")
         .also { setToday(it, today) }
-    val service = Mai2CircleService(mock(AquaUserServices::class.java), repos, circleRepo, memberRepo, mock(Mai2CircleJoinRequestRepo::class.java), resultRepo, challengeRepo, season)
+    val service = Mai2CircleService(mock(AquaUserServices::class.java), repos, circleRepo, memberRepo, mock(Mai2CircleJoinRequestRepo::class.java), resultRepo, challengeRepo, season,
+        mock(icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService::class.java), testTransactions())
 
     fun setToday(s: Mai2CircleSeasonService = season, local: String) {
         s.clock = Clock.fixed(LocalDateTime.parse(local).atZone(ZoneId.of("Asia/Shanghai")).toInstant(), ZoneId.of("Asia/Shanghai"))
@@ -194,6 +191,8 @@ class Mai2CircleSeasonTest : StringSpec({
         upload(DEC, null); m.point shouldBe 123
         upload(DEC, -5); m.point shouldBe 123
         upload(null, 140); m.point shouldBe 140
+        // An old save that is sent again cannot take points away.
+        upload(DEC, 100); m.point shouldBe 140
     }
 
     "the map bonus date only moves forward" {

@@ -15,7 +15,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.context.annotation.Configuration
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Service
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ConcurrentHashMap
 
@@ -145,7 +144,8 @@ class Mai2TournamentService(
         val CONFIG_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         private const val CACHE_MILLIS = 60_000L
 
-        fun now(): String = LocalDateTime.now().format(CONFIG_DATE_FMT)
+        /** Cabinets read the tournament dates as JST and stamp plays in JST, so "now" has to be JST as well. */
+        fun now(): String = jstNow().format(CONFIG_DATE_FMT)
 
         fun levelPenalty(level: Int) = when (level) {
             0 -> 30000
@@ -202,17 +202,17 @@ class Mai2TournamentService(
 
     fun gameTournamentInfo(now: String = now()) = active(now).map { it.toGameInfo() }
 
+    /** Different settings of the same tournament (e.g. edited dates) must not share a cache entry. */
+    private data class CacheKey(val id: Int, val startDate: String, val endDate: String, val musicIds: List<Int>)
+
     // Rankings are cached briefly so the website and many cabinet logins don't rescan playlogs every time.
-    private val cache = ConcurrentHashMap<Int, Pair<Long, List<Entry>>>()
+    private val cache = ConcurrentHashMap<CacheKey, Pair<Long, List<Entry>>>()
 
     fun ranking(t: Mai2TournamentDef): List<Entry> {
-        val key = t.hashKey()
+        val key = CacheKey(t.id, t.startDate, t.endDate, t.musicIds)
         cache[key]?.let { (time, r) -> if (System.currentTimeMillis() - time < CACHE_MILLIS) return r }
         return rank(loadPlays(t), t.musicIds).also { cache[key] = System.currentTimeMillis() to it }
     }
-
-    /** Different settings of the same tournament (e.g. edited dates) must not share a cache entry. */
-    private fun Mai2TournamentDef.hashKey() = listOf(id, startDate, endDate, musicIds).hashCode()
 
     fun clearCache() = cache.clear()
 
@@ -232,8 +232,8 @@ class Mai2TournamentService(
     }
 
     /**
-     * Website leaderboard. Ranks match the in-game ranking; players hidden from leaderboards
-     * (ranking banned, opted out, or deleted cards) are left out of the list but keep their place.
+     * Website leaderboard. Ranks match the in-game ranking; banned players
+     * are not ranked at all, players who opted out or whose card was deleted are left out of the list but keep their place.
      */
     fun leaderboard(t: Mai2TournamentDef): List<LeaderboardRow> {
         val ranked = ranking(t)
@@ -264,7 +264,9 @@ class Mai2TournamentService(
         val p = QMai2UserPlaylog.mai2UserPlaylog
         val u = QMai2UserDetail.mai2UserDetail
         val c = QCard.card
+        // Freedom mode plays count on purpose.
         var where = p.musicId.`in`(t.musicIds)
+            .and(u.banState.eq(0)).and(c.rankingBanned.isFalse).and(p.isPlayTutorial.isFalse)
         if (t.startDate.isNotBlank()) where = where.and(p.userPlayDate.goe(t.startDate))
         if (t.endDate.isNotBlank()) where = where.and(p.userPlayDate.loe(t.endDate))
 

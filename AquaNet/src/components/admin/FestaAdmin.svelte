@@ -23,7 +23,7 @@
   let circlesLoading = false
 
   // Cabinets use Beijing time, and so does this page.
-  const beijing = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86_400_000).toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" }).slice(0, 16).replace(" ", "T")
+  const tokyo = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86_400_000).toLocaleString("sv-SE", { timeZone: "Asia/Tokyo" }).slice(0, 16).replace(" ", "T")
   const inputDate = (date: string) => date.slice(0, 19).replace(" ", "T")
   const serverDate = (date: string) => (date.length === 16 ? `${date}:00` : date).replace("T", " ")
   const fmt = (n: number) => n.toLocaleString("zh-CN")
@@ -56,7 +56,7 @@
   function create() {
     form = {
       id: 0, name: "", openEventId: 0, resultEventId: 0, sides: [0, 0, 0],
-      startDate: beijing(), endDate: beijing(14), resultEndDate: beijing(21), rallyPeriod: false, circleJoinNotAllowed: false,
+      startDate: tokyo(), endDate: tokyo(14), resultEndDate: tokyo(21), rallyPeriod: false, circleJoinNotAllowed: false,
     }
   }
   function edit(f: Festa) {
@@ -149,7 +149,7 @@
 
   <p class="hint">
     活动 ID 和阵营 ID 要与机台数据 <code>festa/festaXXXXXX/Festa.xml</code> 一致：<code>openEventId</code> 是开放活动，<code>resultEventId</code> 是结算活动，<code>festaSide01–03</code> 是三个阵营。
-    这两个活动只由这里控制，不需要在「活动管理」里另外添加。玩家要先加入圈子才能参加；圈子第一次参加时会自动分到圈子最少的阵营。时间按北京时间，机台刷新活动列表后生效。
+    这两个活动只由这里控制，不需要在「活动管理」里另外添加。玩家要先加入圈子才能参加；圈子第一次参加时会自动分到圈子最少的阵营。时间按日本时间（北京时间加 1 小时），机台刷新活动列表后生效。
   </p>
 
   {#if form}

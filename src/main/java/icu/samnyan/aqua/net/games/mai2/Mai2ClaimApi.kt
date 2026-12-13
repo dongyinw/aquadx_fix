@@ -8,7 +8,6 @@ import icu.samnyan.aqua.sega.maimai2.Mai2Claim
 import icu.samnyan.aqua.sega.maimai2.Mai2ClaimService
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserDetail
-import jakarta.transaction.Transactional
 import org.slf4j.LoggerFactory
 import org.springframework.web.bind.annotation.RestController
 
@@ -28,7 +27,8 @@ class Mai2ClaimApi(
     private fun ownedProfile(u: AquaNetUser, cardId: Str): Mai2UserDetail {
         val card = cardService.tryLookup(cardId) ?: (404 - "Card not found")
         if (card.aquaUser?.auId != u.auId) 403 - "Card is not linked to your account"
-        return repos.userData.findByCard(card) ?: (400 - "这张卡还没有舞萌 DX 的游戏数据")
+        // Linked physical cards use the same account profile as the game server.
+        return repos.userData.findByCard(u.ghostCard) ?: (400 - "这张卡还没有舞萌 DX 的游戏数据")
     }
 
     @API("/status")
@@ -39,7 +39,6 @@ class Mai2ClaimApi(
 
     @API("/mile")
     @Doc("Set the MaiMile of one of the current user's cards.", "Claim status")
-    @Transactional
     fun mile(@RP token: Str, @RP cardId: Str, @RP point: Int) = jwt.auth(token) { u ->
         val profile = ownedProfile(u, cardId)
         claims.claimMile(profile, point).also { log.info("Claim mile: user=${u.username} card=${profile.card?.extId} point=$point") }
@@ -47,7 +46,6 @@ class Mai2ClaimApi(
 
     @API("/score")
     @Doc("Re-submit the best result of a song for one of the current user's cards.", "Claim status")
-    @Transactional
     fun score(
         @RP token: Str,
         @RP cardId: Str,

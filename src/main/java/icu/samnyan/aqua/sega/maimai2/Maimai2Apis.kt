@@ -6,19 +6,42 @@ import ext.*
 import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.maimai2.model.UserRivalMusic
 import icu.samnyan.aqua.sega.maimai2.model.UserRivalMusicDetail
+import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2ItemKind
+import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserCharge
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserGeneralData
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserItem
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserKaleidx
 import icu.samnyan.aqua.sega.maimai2.model.userdata.UserRegions
-import java.time.LocalDate
 import org.springframework.data.domain.PageRequest
 
 private val ghostServed = Mai2GhostServed()
+private val nationalCache = Mai2NationalCache()
+private val eventCache = Mai2EventCache()
 
 fun Maimai2ServletController.initApis() {
     val log = logger()
     val magicalPassStoreKey = "aquadx.magical_pass"
     val magicalPassTicketStoreKey = "aquadx.magical_pass_ticket"
+
+    // APIs with a handler class of their own. They are registered here like all others, so that the encrypted (hashed)
+    // endpoint names work for them too.
+    "GetGameRanking" { getGameRanking.handle(data) }
+    "GetUserCharacter" { getUserCharacter.handle(data) }
+    "GetUserItem" { getUserItem.handle(data) }
+    "GetUserPortrait" { getUserPortrait.handle(data) }
+    "GetUserRating" { getUserRating.handle(data) }
+    "GetUserFavoriteItem" { getUserFavoriteItem.handle(data) }
+    "UploadUserPhoto" { uploadUserPhoto.handle(data) }
+    "UploadUserPlaylog" { uploadUserPlaylog.handle(data) }
+    "UploadUserPortrait" { uploadUserPortrait.handle(data) }
+    "UpsertUserAll" { upsertUserAll.handle(data) }
+
+    // The card maker's names for the same things
+    "CMGetUserCard" { initH["GetUserCardApi"]!!(this) }
+    "CMGetUserCardPrintError" { initH["GetUserCardPrintErrorApi"]!!(this) }
+    "CMGetUserData" { initH["GetUserDataApi"]!!(this) }
+    "CMGetUserItem" { getUserItem.handle(data) }
+    "CMUpsertUserPrint" { upsertUserPrint.handle(data) }
 
     "GetUserExtend" { mapOf(
         "userId" to uid,
@@ -65,7 +88,11 @@ fun Maimai2ServletController.initApis() {
     }
 
     // Maimai only request for event type 1
-    "GetGameEvent" { mapOf("type" to 1, "gameEventList" to festa.adjustEvents(eventManagement.events())) }
+    "GetGameEvent" {
+        eventCache.get(Mai2EventCache.Key(eventManagement.revision.get(), festa.revision.get(), festa.enabled())) {
+            mapOf("type" to 1, "gameEventList" to festa.adjustEvents(eventManagement.events())).toJson()
+        }
+    }
     "GetGameCharge" static {
         db.gameCharge.findAll().let {
             mapOf(
@@ -162,7 +189,7 @@ fun Maimai2ServletController.initApis() {
             "playerRating" to d.playerRating,
             "nameplateId" to d.plateId,
             "iconId" to d.iconId,
-            "trophyId" to 0,
+            "trophyId" to d.titleId,
             "partnerId" to d.partnerId,
             "frameId" to d.frameId,
             "totalAwake" to d.totalAwake,
@@ -301,11 +328,11 @@ fun Maimai2ServletController.initApis() {
             passData.propertyValue = userPassList.toJson()
             db.userGeneralData.save(passData)
 
-            val ticket = db.userItem.findByUserAndItemKindAndItemId(user, 12, 40001)
+            val ticket = db.userItem.findByUserAndItemKindAndItemId(user, Mai2ItemKind.ticket.id, Mai2MagicalPass.TICKET_ITEM_ID)
                 ?: Mai2UserItem().apply {
                     this.user = user
-                    itemKind = 12
-                    itemId = 40001
+                    itemKind = Mai2ItemKind.ticket.id
+                    itemId = Mai2MagicalPass.TICKET_ITEM_ID
                 }
             ticket.stock += Mai2MagicalPass.TICKETS_PER_PASS
             ticket.isValid = true
@@ -324,7 +351,7 @@ fun Maimai2ServletController.initApis() {
         mapOf(
             "returnCode" to 1,
             "userPassList" to userPassList,
-            "userItemList" to listOf(mapOf("itemKind" to 12, "itemId" to 40001, "stock" to awardedTicketStock, "isValid" to true)),
+            "userItemList" to listOf(mapOf("itemKind" to Mai2ItemKind.ticket.id, "itemId" to Mai2MagicalPass.TICKET_ITEM_ID, "stock" to awardedTicketStock, "isValid" to true)),
             "userTicketLimitDateList" to ticketLimitDateList
         )
     }
@@ -334,12 +361,14 @@ fun Maimai2ServletController.initApis() {
     "GetUserGhost".unpaged {
         val me = db.userData.findByCardExtId(uid)
         if (me == null) empty else {
-            val recent = db.userGhost.findRecentOfOthers(me.id, PageRequest.of(0, 300))
+            // Choose first and load only the chosen ones: the recordings are far too large to read 300 of them.
+            val recent = db.userGhost.findRecentRefsOfOthers(me.id, PageRequest.of(0, 300))
             // 2P: the other player of this cabinet must not get the same opponents.
             val cabinet = req.getHeader("CF-Connecting-IP") ?: req.remoteAddr ?: ""
             val picked = Mai2VsGhost.select(recent, me.playerRating, ghostServed.avoid(cabinet, uid))
             ghostServed.record(cabinet, uid, picked.mapTo(HashSet()) { it.id })
-            picked.map(Mai2VsGhost::toResponse)
+            val ghosts = db.userGhost.findAllById(picked.map { it.id }).associateBy { it.id }
+            picked.mapNotNull { ghosts[it.id] }.map(Mai2VsGhost::toResponse)
         }
     }
     "GetUserFriendBonus" { mapOf("userId" to uid, "returnCode" to 0, "getMiles" to 0) }
@@ -361,37 +390,26 @@ fun Maimai2ServletController.initApis() {
     "GetGameNationalData" {
         val requestedLevels = (data["levelList"] as? List<*>)
             ?.mapNotNull { (it as? Number)?.toInt() }
+            // Levels that do not exist would only fill the cache
+            ?.filter { it in Mai2NationalStats.ALL_LEVELS }
             ?.toSet()
             ?.takeIf { it.isNotEmpty() }
             ?: Mai2NationalStats.DEFAULT_LEVELS
 
-        // Rates come from the current best score of every user, recalculated per request so new plays show up
-        // immediately. They are blended with the bundled real data (see Mai2NationalStats), and charts the bundle
-        // lacks (new songs) are added from the music metadata.
-        val bests = db.userMusicDetail.findAll()
-            .asSequence()
-            .filter { it.playCount > 0 }
-            .groupBy({ it.musicId to it.level }) { Mai2NationalStats.Best(it.achievement, it.comboStatus) }
-
-        val nationalDataList = Mai2NationalStats.build(
-            db.gameData.mai2NationalData,
-            net.musicMapping.mapValues { it.value.notes.size },
-            bests,
-            requestedLevels
-        )
-
-        mapOf("nextIndex" to 0, "nationalDataList" to nationalDataList)
+        // Rates come only from the best scores of the local players, counted by the database at most every five
+        // minutes. The bundled data just says which charts exist; those it lacks (new songs) are added from the
+        // music metadata.
+        nationalCache.get(requestedLevels) {
+            mapOf("nextIndex" to 0, "nationalDataList" to Mai2NationalStats.build(
+                db.gameData.mai2NationalData,
+                net.musicMapping.mapValues { it.value.notes.size },
+                db.userMusicDetail.chartStats(requestedLevels),
+                requestedLevels
+            )).toJson()
+        }
     }
     "GetGameTournamentInfo" {
         tournament.gameTournamentInfo().let { mapOf("length" to it.size, "gameTournamentInfoList" to it) }
-    }
-
-    // <phaseId: start offset days>
-    val phases = mapOf(1 to 1, 2 to 7, 3 to 14, 4 to 21)
-    // Find the minimum phase id that started prior to today.
-    fun findPhase(baseDate: LocalDate): Int {
-        val today = jstNow().toLocalDate()
-        return phases.entries.find { baseDate.plusDays(it.value.toLong()) > today }?.key ?: 5
     }
 
     // Kaleidoscope, added on 1.50
@@ -568,6 +586,22 @@ fun Maimai2ServletController.initApis() {
     "CMUpsertBuyCard" static { """{"returnCode":1, "apiName":"com.sega.maimai2servlet.api.CMUpsertBuyCardApi"}""" }
     "UserLogout" static { """{"returnCode":1, "apiName":"com.sega.maimai2servlet.api.UserLogoutApi"}""" }
     "GetGameMapAreaCondition" static { """{"returnCode":1, "apiName":"com.sega.maimai2servlet.api.GetGameMapAreaConditionApi"}""" }
-    "UpsertUserChargelog" static { """{"returnCode":1, "apiName":"com.sega.maimai2servlet.api.UpsertUserChargelogApi"}""" }
+    // A ticket bought with credits: {userId, userChargelog, userCharge: {chargeId, stock, purchaseDate, validDate}}
+    // The stock counts the ticket as unused; the save at the end of the credit (UpsertUserAll) takes it off again.
+    // If the credit never gets that far, the player still has the ticket at the next login.
+    "UpsertUserChargelog" {
+        val charge = data["userCharge"] as? Map<*, *>
+        val ticketId = (charge?.get("chargeId") as? Number)?.toInt() ?: 0
+        if (charge != null && ticketId > 0) db.userData.findByCardExtId(uid)?.let { user ->
+            val row = db.userCharge.findByUserAndChargeId(user, ticketId)
+                ?: Mai2UserCharge().apply { this.user = user; chargeId = ticketId }
+            db.userCharge.save(row.apply {
+                stock = (charge["stock"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
+                purchaseDate = charge["purchaseDate"]?.toString() ?: ""
+                validDate = charge["validDate"]?.toString() ?: ""
+            })
+        }
+        """{"returnCode":1, "apiName":"com.sega.maimai2servlet.api.UpsertUserChargelogApi"}"""
+    }
     "UpsertClientPlayTime" static { """{"returnCode":1, "apiName":"com.sega.maimai2servlet.api.UpsertClientPlayTimeApi"}""" }
 }

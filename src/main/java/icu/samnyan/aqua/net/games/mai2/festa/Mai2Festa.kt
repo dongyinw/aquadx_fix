@@ -16,16 +16,17 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RestController
 import java.time.Clock
 import java.time.LocalDateTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * One festa. The event ids and side ids must match the cabinet's festa data (`festa/festaXXXXXX/Festa.xml`):
@@ -142,6 +143,7 @@ interface Mai2FestaCircleRepo : JpaRepository<Mai2FestaCircleEntity, Long> {
 interface Mai2FestaUserRepo : JpaRepository<Mai2FestaUserEntity, Long> {
     fun findByFestaIdAndAimeExtId(festaId: Long, aimeExtId: Long): Mai2FestaUserEntity?
     fun countByFestaId(festaId: Long): Long
+    @Transactional fun deleteByAimeExtId(aimeExtId: Long)
 }
 
 interface Mai2FestaPlaceRepo : JpaRepository<Mai2FestaPlaceEntity, Long> {
@@ -194,7 +196,7 @@ class Mai2FestaService(
     private val circles: Mai2CircleRepo,
     private val members: Mai2CircleMemberRepo,
     private val features: FeatureSwitches,
-    @Value("\${game.circle.zone:Asia/Shanghai}") zone: String,
+    txManager: PlatformTransactionManager,
 ) {
     companion object {
         private val EVENT_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
@@ -202,11 +204,18 @@ class Mai2FestaService(
         private val DAY_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     }
 
-    /** Replaceable for tests. */
-    internal var clock: Clock = Clock.system(ZoneId.of(zone))
+    /** Festa dates are JST, because that is how cabinets read the event list. Replaceable for tests. */
+    internal var clock: Clock = Clock.system(JST_ZONE)
 
     /** Writes are rare (one per festa credit); one lock keeps side assignment and point sums consistent. */
     private val lock = Any()
+    private val tx = TransactionTemplate(txManager)
+
+    /** Goes up when a festa is changed, so cached event lists know when they are out of date. */
+    val revision = AtomicLong()
+
+    /** The lock is taken outside the transaction: the next writer must not start before this one has committed. */
+    private fun <T : Any> exclusively(block: () -> T): T = synchronized(lock) { tx.execute { block() }!! }
 
     private fun now(): LocalDateTime = LocalDateTime.now(clock)
 
@@ -245,13 +254,13 @@ class Mai2FestaService(
     private fun circleRank(row: Mai2FestaCircleEntity, rows: List<Mai2FestaCircleEntity>) =
         Mai2FestaRules.rank(row.point, rows.filter { it.festaSideId == row.festaSideId }.map { it.point })
 
-    /** The side [circle] fights for in [festa]; a circle new to the festa joins the side with the fewest circles. */
-    private fun circleRow(festa: Mai2FestaEntity, circle: Mai2CircleEntity): Mai2FestaCircleEntity = synchronized(lock) {
+    /** The side [circle] fights for in [festa]; a circle new to the festa joins the side with the fewest circles. Call inside [exclusively]. */
+    private fun circleRow(festa: Mai2FestaEntity, circle: Mai2CircleEntity): Mai2FestaCircleEntity {
         festaCircles.findByFestaIdAndCircleId(festa.id, circle.id)?.let { return it }
         val rows = festaCircles.findByFestaId(festa.id)
         val counts = rows.groupingBy { it.festaSideId }.eachCount()
         val side = festa.sides().minByOrNull { counts[it] ?: 0 } ?: (500 - "Festa has no sides")
-        festaCircles.save(Mai2FestaCircleEntity(festaId = festa.id, circleId = circle.id, festaSideId = side, circleName = circle.circleName))
+        return festaCircles.save(Mai2FestaCircleEntity(festaId = festa.id, circleId = circle.id, festaSideId = side, circleName = circle.circleName))
     }
 
     private fun currentCircle(extId: Long): Mai2CircleEntity? =
@@ -321,7 +330,7 @@ class Mai2FestaService(
 
         val user = openFesta(now)?.let { festa ->
             val circle = currentCircle(extId) ?: return@let noUserFesta(festa.openEventId)
-            val row = circleRow(festa, circle)
+            val row = festaCircles.findByFestaIdAndCircleId(festa.id, circle.id) ?: exclusively { circleRow(festa, circle) }
             val mine = festaUsers.findByFestaIdAndAimeExtId(festa.id, extId)
             mapOf(
                 "eventId" to festa.openEventId,
@@ -361,48 +370,52 @@ class Mai2FestaService(
         if (!enabled()) return
         val now = now()
 
-        if (update != null && update.eventId > 0) festas.findByOpenEventId(update.eventId)?.let { festa ->
-            if (now.isBefore(festa.startDate) || now.isAfter(festa.endDate.plusMinutes(Mai2FestaRules.END_GRACE_MINUTES))) return@let
-            val circle = currentCircle(extId) ?: return@let
-            synchronized(lock) {
-                val row = circleRow(festa, circle)
-                val mine = festaUsers.findByFestaIdAndAimeExtId(festa.id, extId)
-                    ?: Mai2FestaUserEntity(festaId = festa.id, aimeExtId = extId)
-                val fresh = mine.id == 0L || mine.lastPlayCount != playCount
-                val add = update.festaPoint.coerceIn(0, Mai2FestaRules.MAX_CREDIT_POINT).toLong()
-                if (fresh && add > 0) {
-                    mine.point += add
-                    row.point += add
-                    row.recordDate = now.format(RECORD_FORMAT)
-                    if (placeId > 0) {
-                        val place = festaPlaces.findByFestaIdAndPlaceId(festa.id, placeId).firstOrNull { it.festaSideId == row.festaSideId }
-                            ?: Mai2FestaPlaceEntity(festaId = festa.id, placeId = placeId, festaSideId = row.festaSideId)
-                        place.point += add
-                        festaPlaces.save(place)
-                    }
-                }
-                mine.lastPlayCount = playCount
-                mine.circleId = circle.id
-                mine.festaSideId = row.festaSideId
-                if (update.dailyBonusPoint > 0) mine.dailyBonusDate = now.format(DAY_FORMAT)
-                if (update.participationRewardGet) mine.participationRewardGet = true
-                mine.receivedRewardBorder = maxOf(mine.receivedRewardBorder, update.receivedRewardBorder)
-                mine.updatedAt = now
-                row.circleName = circle.circleName
-                festaCircles.save(row)
-                festaUsers.save(mine)
-            }
+        // One transaction for everything: if a part fails, a resent save must not find half of the points added.
+        exclusively {
+            if (update != null && update.eventId > 0) applyPoints(extId, update, playCount, placeId, now)
+            if (result != null && result.eventId > 0) applyResult(extId, result, now)
         }
+    }
 
-        if (result != null && result.eventId > 0) festas.findByResultEventId(result.eventId)?.let { festa ->
-            synchronized(lock) {
-                val mine = festaUsers.findByFestaIdAndAimeExtId(festa.id, extId) ?: return@let
-                if (result.resultRewardGet) mine.resultRewardGet = true
-                mine.resultReceivedRewardBorder = maxOf(mine.resultReceivedRewardBorder, result.receivedRewardBorder)
-                mine.updatedAt = now
-                festaUsers.save(mine)
+    private fun applyPoints(extId: Long, update: Mai2FestaUpdateUpload, playCount: Int, placeId: Int, now: LocalDateTime) {
+        val festa = festas.findByOpenEventId(update.eventId) ?: return
+        if (now.isBefore(festa.startDate) || now.isAfter(festa.endDate.plusMinutes(Mai2FestaRules.END_GRACE_MINUTES))) return
+        val circle = currentCircle(extId) ?: return
+        val row = circleRow(festa, circle)
+        val mine = festaUsers.findByFestaIdAndAimeExtId(festa.id, extId)
+            ?: Mai2FestaUserEntity(festaId = festa.id, aimeExtId = extId)
+        val fresh = mine.id == 0L || mine.lastPlayCount != playCount
+        val add = update.festaPoint.coerceIn(0, Mai2FestaRules.MAX_CREDIT_POINT).toLong()
+        if (fresh && add > 0) {
+            mine.point += add
+            row.point += add
+            row.recordDate = now.format(RECORD_FORMAT)
+            if (placeId > 0) {
+                val place = festaPlaces.findByFestaIdAndPlaceId(festa.id, placeId).firstOrNull { it.festaSideId == row.festaSideId }
+                    ?: Mai2FestaPlaceEntity(festaId = festa.id, placeId = placeId, festaSideId = row.festaSideId)
+                place.point += add
+                festaPlaces.save(place)
             }
         }
+        mine.lastPlayCount = playCount
+        mine.circleId = circle.id
+        mine.festaSideId = row.festaSideId
+        if (update.dailyBonusPoint > 0) mine.dailyBonusDate = now.format(DAY_FORMAT)
+        if (update.participationRewardGet) mine.participationRewardGet = true
+        mine.receivedRewardBorder = maxOf(mine.receivedRewardBorder, update.receivedRewardBorder)
+        mine.updatedAt = now
+        row.circleName = circle.circleName
+        festaCircles.save(row)
+        festaUsers.save(mine)
+    }
+
+    private fun applyResult(extId: Long, result: Mai2ResultFestaUpdateUpload, now: LocalDateTime) {
+        val festa = festas.findByResultEventId(result.eventId) ?: return
+        val mine = festaUsers.findByFestaIdAndAimeExtId(festa.id, extId) ?: return
+        if (result.resultRewardGet) mine.resultRewardGet = true
+        mine.resultReceivedRewardBorder = maxOf(mine.resultReceivedRewardBorder, result.receivedRewardBorder)
+        mine.updatedAt = now
+        festaUsers.save(mine)
     }
 
     // ---- Admin ----
@@ -440,7 +453,7 @@ class Mai2FestaService(
         return festas.findAll().sortedByDescending { it.startDate }.map { view(it, now) }
     }
 
-    fun save(input: FestaInput): Map<String, Any> = synchronized(lock) {
+    fun save(input: FestaInput): Map<String, Any> = exclusively {
         val name = input.name.trim()
         if (name.isEmpty() || name.length > 64) 400 - "名称不能为空，且不超过 64 个字"
         if (input.openEventId <= 0 || input.resultEventId <= 0) 400 - "开放活动 ID 和结算活动 ID 必须是正整数"
@@ -468,12 +481,15 @@ class Mai2FestaService(
             rallyPeriod = input.rallyPeriod; circleJoinNotAllowed = input.circleJoinNotAllowed
         }
         view(festas.save(festa))
-    }
+    }.also { revision.incrementAndGet() }
 
-    fun delete(id: Long) = synchronized(lock) {
+    fun delete(id: Long) = exclusively {
         val festa = festas.findById(id).orElse(null) ?: (404 - "Festa 不存在")
         festas.delete(festa)
-    }
+    }.also { revision.incrementAndGet() }
+
+    /** True while a running festa keeps players from joining circles. */
+    fun circleJoinBlocked() = enabled() && openFesta()?.circleJoinNotAllowed == true
 
     /** Circles of a festa with their side, points and rank in the side. */
     fun circles(festaId: Long): List<Map<String, Any>> {
@@ -486,7 +502,7 @@ class Mai2FestaService(
     }
 
     /** Moves a circle to another side. Points it already earned move with it. */
-    fun setCircleSide(festaId: Long, circleId: Long, sideId: Int) = synchronized(lock) {
+    fun setCircleSide(festaId: Long, circleId: Long, sideId: Int) = exclusively {
         val festa = festas.findById(festaId).orElse(null) ?: (404 - "Festa 不存在")
         if (sideId !in festa.sides()) 400 - "阵营不属于这个 Festa"
         val row = festaCircles.findByFestaIdAndCircleId(festa.id, circleId) ?: run {

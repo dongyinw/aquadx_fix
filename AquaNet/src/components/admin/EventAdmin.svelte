@@ -28,7 +28,7 @@
   let creating = false
 
   // Cabinets use Beijing time, and so does this page.
-  const beijing = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86_400_000).toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" }).replace(" ", "T")
+  const tokyo = (offsetDays = 0) => new Date(Date.now() + offsetDays * 86_400_000).toLocaleString("sv-SE", { timeZone: "Asia/Tokyo" }).replace(" ", "T")
   const inputDate = (date: string) => date.slice(0, 19).replace(" ", "T")
   const serverDate = (date: string) => (date.length === 16 ? `${date}:00` : date).replace("T", " ")
 
@@ -52,7 +52,7 @@
 
   function create() {
     creating = true
-    form = { id: 0, type: 0, startDate: beijing(), endDate: beijing(14), enabled: true }
+    form = { id: 0, type: 0, startDate: tokyo(), endDate: tokyo(14), enabled: true }
   }
   function edit(event: Mai2EventView) {
     creating = false
@@ -108,7 +108,7 @@
     <button class="btn-ghost btn-sm" type="button" on:click={load} disabled={loading} title="刷新">{#if loading}<Spinner />{:else}<Icon icon="solar:refresh-bold" />{/if}</button>
     <button class="btn-primary btn-sm" type="button" on:click={create}><Icon icon="solar:add-circle-bold" />新增活动</button>
   </div>
-  <p class="hint">这里列出游戏会收到的全部活动，包括随游戏数据内置的和自己新增的。停用只对游戏生效，不会删除数据；活动时间按北京时间。</p>
+  <p class="hint">这里列出游戏会收到的全部活动，包括随游戏数据内置的和自己新增的。停用只对游戏生效，不会删除数据；活动时间按日本时间（北京时间加 1 小时）。</p>
 
   {#if form}
     <form class="editor card" on:submit|preventDefault={submit}>

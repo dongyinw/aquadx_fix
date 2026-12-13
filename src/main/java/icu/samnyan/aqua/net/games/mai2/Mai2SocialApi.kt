@@ -15,6 +15,7 @@ import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
+import org.springframework.data.domain.PageRequest
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
@@ -63,6 +64,10 @@ class Mai2SocialService(
     private val mai2: Mai2Repos,
     private val friendships: Mai2SocialFriendRepo,
 ) {
+    companion object {
+        const val RIVAL_PAGE_SIZE = 300
+    }
+
     private data class PlayerTarget(val profile: Mai2UserDetail, val username: String)
 
     private fun pair(a: Long, b: Long) = minOf(a, b) to maxOf(a, b)
@@ -72,10 +77,10 @@ class Mai2SocialService(
         return friendships.findByUserLowIdAndUserHighId(low, high)
     }
 
-    private suspend fun <T> withPlayer(
+    private fun <T> withPlayer(
         token: String,
         aimeId: String,
-        action: suspend (Card, Mai2UserDetail) -> T,
+        action: (Card, Mai2UserDetail) -> T,
     ): T = us.jwt.auth(token) { account ->
         val card = us.cardRepo.findByLuid(aimeId)
             ?: aimeId.toLongOrNull()?.let(us.cardRepo::findByExtId)
@@ -88,7 +93,7 @@ class Mai2SocialService(
         action(profileCard, profile)
     }
 
-    private fun playerView(profile: Mai2UserDetail, username: String = "") = mapOf(
+    private fun playerView(profile: Mai2UserDetail, username: String): Map<String, Any?> = mapOf(
         "id" to profile.id,
         "username" to username,
         "playerName" to profile.userName,
@@ -96,14 +101,19 @@ class Mai2SocialService(
         "lastPlayDate" to profile.lastPlayDate,
     )
 
-    private suspend fun targetProfile(identifier: String): PlayerTarget {
+    /** Blocking version of [AquaUserServices.cardByName], which would leave the thread the transaction belongs to. */
+    private fun cardByName(name: String): Card = name.takeIf { it.startsWith("user") }?.substring(4)?.toLongOrNull()
+        ?.let { us.cardRepo.findById(it).orElse(null) ?: (404 - "Card not found") }
+        ?: us.userRepo.findByUsernameIgnoreCase(name)?.ghostCard ?: (404 - "User not found")
+
+    private fun targetProfile(identifier: String): PlayerTarget {
         val value = identifier.trim()
         val code = value.uppercase().removePrefix("MN-").replace("-", "")
         val (card, username) = if (code.matches(Regex("[0-9A-F]{16}"))) {
             val user = us.userRepo.findByFriendCode(code) ?: (404 - "Friend code not found")
-            us.cardByName(user.username) to user.username
+            user.ghostCard to user.username
         } else {
-            us.cardByName(value) to value
+            cardByName(value) to value
         }
         val profile = mai2.userData.findByCardExtId(card.extId)
             ?: (404 - "Maimai profile not found")
@@ -116,36 +126,45 @@ class Mai2SocialService(
 
     private fun isRival(profile: Mai2UserDetail, targetId: Long) = targetId in rivalIds(profile)
 
-    private fun relationView(profile: Mai2UserDetail, row: Mai2SocialFriend): Map<String, Any?> {
-        val otherId = if (row.userLowId == profile.id) row.userHighId else row.userLowId
-        val other = mai2.userData.findById(otherId).orElse(null)
-        return (other?.let(::playerView) ?: mapOf("id" to otherId, "username" to "", "playerName" to "Unknown player", "rating" to 0)) + mapOf(
+    private fun otherId(profile: Mai2UserDetail, row: Mai2SocialFriend) =
+        if (row.userLowId == profile.id) row.userHighId else row.userLowId
+
+    private fun profilesById(ids: Collection<Long>): Map<Long, Mai2UserDetail> =
+        if (ids.isEmpty()) emptyMap() else mai2.userData.findWithAccount(ids.distinct()).associateBy { it.id }
+
+    private fun playerView(profile: Mai2UserDetail) = playerView(profile, profile.card?.aquaUser?.username ?: "")
+
+    private fun relationView(profile: Mai2UserDetail, row: Mai2SocialFriend, players: Map<Long, Mai2UserDetail>, rivals: List<Long>): Map<String, Any?> {
+        val otherId = otherId(profile, row)
+        return (players[otherId]?.let { playerView(it) } ?: mapOf("id" to otherId, "username" to "", "playerName" to "Unknown player", "rating" to 0)) + mapOf(
             "status" to row.status,
             "direction" to when {
                 row.status == Mai2SocialFriend.ACCEPTED -> "friend"
                 row.requestedByUserId == profile.id -> "outgoing"
                 else -> "incoming"
             },
-            "isRival" to isRival(profile, otherId),
+            "isRival" to (otherId in rivals),
             "requestedAt" to row.createdAt.toString(),
         )
     }
 
     @Transactional(readOnly = true)
-    suspend fun state(token: String, aimeId: String) = withPlayer(token, aimeId) { card, profile ->
+    fun state(token: String, aimeId: String) = withPlayer(token, aimeId) { card, profile ->
         val rows = friendships.findForUser(profile.id)
-        val rivals = rivalIds(profile).mapNotNull { mai2.userData.findById(it).orElse(null) }.map(::playerView)
+        val rivals = rivalIds(profile)
+        val players = profilesById(rows.map { otherId(profile, it) } + rivals)
+        fun view(row: Mai2SocialFriend) = relationView(profile, row, players, rivals)
         mapOf(
             "friendCode" to card.aquaUser?.friendCode,
-            "friends" to rows.filter { it.status == Mai2SocialFriend.ACCEPTED }.map { relationView(profile, it) },
-            "incomingRequests" to rows.filter { it.status == Mai2SocialFriend.PENDING && it.requestedByUserId != profile.id }.map { relationView(profile, it) },
-            "outgoingRequests" to rows.filter { it.status == Mai2SocialFriend.PENDING && it.requestedByUserId == profile.id }.map { relationView(profile, it) },
-            "rivals" to rivals,
+            "friends" to rows.filter { it.status == Mai2SocialFriend.ACCEPTED }.map(::view),
+            "incomingRequests" to rows.filter { it.status == Mai2SocialFriend.PENDING && it.requestedByUserId != profile.id }.map(::view),
+            "outgoingRequests" to rows.filter { it.status == Mai2SocialFriend.PENDING && it.requestedByUserId == profile.id }.map(::view),
+            "rivals" to rivals.mapNotNull { players[it] }.map { playerView(it) },
         )
     }
 
     @Transactional(readOnly = true)
-    suspend fun search(token: String, aimeId: String, username: String): Map<String, Any?> = withPlayer(token, aimeId) { _, profile ->
+    fun search(token: String, aimeId: String, username: String): Map<String, Any?> = withPlayer(token, aimeId) { _, profile ->
         val target = targetProfile(username)
         if (target.profile.id == profile.id) (400 - "You cannot add yourself")
         val row = relation(profile.id, target.profile.id)
@@ -160,7 +179,7 @@ class Mai2SocialService(
     }
 
     @Transactional
-    suspend fun requestFriend(token: String, aimeId: String, username: String) = withPlayer(token, aimeId) { _, profile ->
+    fun requestFriend(token: String, aimeId: String, username: String) = withPlayer(token, aimeId) { _, profile ->
         val target = targetProfile(username)
         if (target.profile.id == profile.id) (400 - "You cannot add yourself")
         val now = LocalDateTime.now()
@@ -190,7 +209,7 @@ class Mai2SocialService(
     }
 
     @Transactional
-    suspend fun acceptFriend(token: String, aimeId: String, friendId: Long) = withPlayer(token, aimeId) { _, profile ->
+    fun acceptFriend(token: String, aimeId: String, friendId: Long) = withPlayer(token, aimeId) { _, profile ->
         val row = relation(profile.id, friendId) ?: (404 - "Friend request not found")
         if (row.status != Mai2SocialFriend.PENDING || row.requestedByUserId == profile.id) (400 - "No incoming request")
         row.status = Mai2SocialFriend.ACCEPTED
@@ -200,7 +219,7 @@ class Mai2SocialService(
     }
 
     @Transactional
-    suspend fun rejectFriend(token: String, aimeId: String, friendId: Long) = withPlayer(token, aimeId) { _, profile ->
+    fun rejectFriend(token: String, aimeId: String, friendId: Long) = withPlayer(token, aimeId) { _, profile ->
         val row = relation(profile.id, friendId) ?: (404 - "Friend request not found")
         if (row.status != Mai2SocialFriend.PENDING || row.requestedByUserId == profile.id) (400 - "No incoming request")
         friendships.delete(row)
@@ -208,7 +227,7 @@ class Mai2SocialService(
     }
 
     @Transactional
-    suspend fun removeFriend(token: String, aimeId: String, friendId: Long) = withPlayer(token, aimeId) { _, profile ->
+    fun removeFriend(token: String, aimeId: String, friendId: Long) = withPlayer(token, aimeId) { _, profile ->
         val row = relation(profile.id, friendId) ?: (404 - "Friendship not found")
         if (row.status == Mai2SocialFriend.PENDING && row.requestedByUserId != profile.id) (400 - "Use reject for an incoming request")
         friendships.delete(row)
@@ -216,7 +235,7 @@ class Mai2SocialService(
     }
 
     @Transactional
-    suspend fun setRival(token: String, aimeId: String, rivalId: Long, add: Boolean) = withPlayer(token, aimeId) { _, profile ->
+    fun setRival(token: String, aimeId: String, rivalId: Long, add: Boolean) = withPlayer(token, aimeId) { _, profile ->
         if (rivalId == profile.id) (400 - "You cannot set yourself as a rival")
         val rival = mai2.userData.findById(rivalId).orElse(null) ?: (404 - "Maimai profile not found")
         val row = mai2.userGeneralData.findByUserAndPropertyKey(profile, "favorite_rival")
@@ -281,9 +300,9 @@ class Mai2SocialService(
         val favorites = rivalIds(profile).toSet()
         val friends = friendships.findForUser(profile.id)
             .filter { it.status == Mai2SocialFriend.ACCEPTED }
-            .mapNotNull { row ->
-                val friendId = if (row.userLowId == profile.id) row.userHighId else row.userLowId
-                mai2.userData.findById(friendId).orElse(null)?.let { friend ->
+            .let { rows ->
+                val players = profilesById(rows.map { otherId(profile, it) })
+                rows.mapNotNull { players[otherId(profile, it)] }.map { friend ->
                     mapOf(
                         "playUserId" to friend.id,
                         "playUserName" to friend.userName,
@@ -312,20 +331,19 @@ class Mai2SocialService(
         val levels = (data["userRivalMusicLevelList"] as? List<*>)
             ?.mapNotNull { ((it as? Map<*, *>)?.get("level") as? Number)?.toInt() }
             ?.toSet() ?: setOf(0, 1, 2, 3, 4, 10)
-        val allByMusic = mai2.userMusicDetail.findByUserId(rivalId)
-            .asSequence()
-            .filter { it.level in levels }
-            .groupBy { it.musicId }
-            .toSortedMap()
-        val offset = ((data["nextIndex"] as? Number)?.toInt() ?: 0).coerceAtLeast(0)
-        val pageSize = 300
-        val page = allByMusic.entries.drop(offset).take(pageSize)
-        val music = page.map { (musicId, rows) ->
-            UserRivalMusic(musicId, rows.sortedBy { it.level }.map {
+        // The cabinet only sends nextIndex back as it got it, so it can be the last song id of the page before.
+        val after = ((data["nextIndex"] as? Number)?.toInt() ?: 0).coerceAtLeast(0)
+        val found = if (levels.isEmpty()) emptyList() else
+            mai2.userMusicDetail.findMusicIdsAfter(rivalId, levels, after, PageRequest.of(0, RIVAL_PAGE_SIZE + 1))
+        val ids = found.take(RIVAL_PAGE_SIZE)
+        val rows = if (ids.isEmpty()) emptyMap() else
+            mai2.userMusicDetail.findByUserIdAndLevelsAndMusicIds(rivalId, levels, ids).groupBy { it.musicId }
+        val music = ids.map { musicId ->
+            UserRivalMusic(musicId, rows[musicId].orEmpty().sortedBy { it.level }.map {
                 UserRivalMusicDetail(it.level, it.achievement, it.deluxscoreMax, it.comboStatus)
             }.toMutableList())
         }
-        val nextIndex = if (offset + page.size < allByMusic.size) offset + page.size else 0
+        val nextIndex = if (found.size > RIVAL_PAGE_SIZE) ids.last() else 0
         return mapOf("userId" to extId, "rivalId" to rivalId, "nextIndex" to nextIndex, "userRivalMusicList" to music)
     }
 }
@@ -334,24 +352,24 @@ class Mai2SocialService(
 @API("api/game/maimai2")
 class Mai2SocialApi(private val social: Mai2SocialService) {
     @API("social")
-    suspend fun state(@RP token: String, @RP aimeId: String) = social.state(token, aimeId)
+    fun state(@RP token: String, @RP aimeId: String) = social.state(token, aimeId)
 
     @API("socialSearch")
-    suspend fun search(@RP token: String, @RP aimeId: String, @RP username: String) = social.search(token, aimeId, username)
+    fun search(@RP token: String, @RP aimeId: String, @RP username: String) = social.search(token, aimeId, username)
 
     @API("socialRequest")
-    suspend fun request(@RP token: String, @RP aimeId: String, @RP username: String) = social.requestFriend(token, aimeId, username)
+    fun request(@RP token: String, @RP aimeId: String, @RP username: String) = social.requestFriend(token, aimeId, username)
 
     @API("socialAccept")
-    suspend fun accept(@RP token: String, @RP aimeId: String, @RP friendId: Long) = social.acceptFriend(token, aimeId, friendId)
+    fun accept(@RP token: String, @RP aimeId: String, @RP friendId: Long) = social.acceptFriend(token, aimeId, friendId)
 
     @API("socialReject")
-    suspend fun reject(@RP token: String, @RP aimeId: String, @RP friendId: Long) = social.rejectFriend(token, aimeId, friendId)
+    fun reject(@RP token: String, @RP aimeId: String, @RP friendId: Long) = social.rejectFriend(token, aimeId, friendId)
 
     @API("socialRemove")
-    suspend fun remove(@RP token: String, @RP aimeId: String, @RP friendId: Long) = social.removeFriend(token, aimeId, friendId)
+    fun remove(@RP token: String, @RP aimeId: String, @RP friendId: Long) = social.removeFriend(token, aimeId, friendId)
 
     @API("socialRival")
-    suspend fun rival(@RP token: String, @RP aimeId: String, @RP rivalId: Long, @RP isAdd: Boolean) =
+    fun rival(@RP token: String, @RP aimeId: String, @RP rivalId: Long, @RP isAdd: Boolean) =
         social.setRival(token, aimeId, rivalId, isAdd)
 }

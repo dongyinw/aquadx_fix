@@ -1,6 +1,8 @@
 package icu.samnyan.aqua.sega.maimai2
 
+import icu.samnyan.aqua.sega.maimai2.model.Mai2ChartStat
 import icu.samnyan.aqua.sega.maimai2.model.Mai2NationalData
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Builds the answer for GetGameNationalData.
@@ -14,26 +16,27 @@ object Mai2NationalStats {
     /** The levels the game shows national rates for: Expert, Master, Re:Master. */
     val DEFAULT_LEVELS = setOf(2, 3, 4)
 
+    /** Basic to Re:Master, every level a regular song can have. */
+    val ALL_LEVELS = 0..4
+
     /** Utage charts (id >= 100000) only have level 0, so the game never asks for them. */
     const val UTAGE_MIN_ID = 100_000
 
-    /** Local best score of one player on one chart, reduced to what the rates need. */
-    data class Best(val achievement: Int, val comboStatus: Int)
-
-    private fun rate(count: Int, total: Int) =
-        if (total == 0) 0 else (count.toLong() * 1_000_000L / total).toInt()
+    private fun rate(count: Long, total: Long) =
+        if (total == 0L) 0 else (count * 1_000_000L / total).toInt()
 
     /**
      * @param snapshot the bundled national data, used for which songs and charts exist
      * @param levelCounts musicId -> number of charts the music has (from the music metadata; may be empty)
-     * @param bests (musicId, level) -> best score of every player that played the chart
+     * @param stats how the players did on every chart somebody played, counted by the database
      */
     fun build(
         snapshot: List<Mai2NationalData>,
         levelCounts: Map<Int, Int>,
-        bests: Map<Pair<Int, Int>, List<Best>>,
+        stats: List<Mai2ChartStat>,
         requestedLevels: Set<Int>
     ): List<Map<String, Any>> {
+        val byChart = stats.associateBy { it.musicId to it.level }
         val charts = sortedMapOf<Int, MutableSet<Int>>()
         snapshot.forEach { e -> charts.getOrPut(e.musicId.toInt()) { sortedSetOf() }.addAll(e.nationalDataDetailList.map { it.level }) }
         levelCounts.forEach { (id, count) ->
@@ -43,18 +46,36 @@ object Mai2NationalStats {
 
         return charts.mapNotNull { (id, levels) ->
             val details = levels.filter { it in requestedLevels }.map { level ->
-                val rows = bests[id to level].orEmpty()
-                val total = rows.size
+                val s = byChart[id to level]
+                val total = s?.total ?: 0
                 mapOf(
                     "level" to level,
-                    "clearRateAp" to rate(rows.count { it.comboStatus >= 3 }, total),
-                    "clearRateS" to rate(rows.count { it.achievement >= 970_000 }, total),
-                    "clearRateSs" to rate(rows.count { it.achievement >= 990_000 }, total),
-                    "clearRateSss" to rate(rows.count { it.achievement >= 1_000_000 }, total),
-                    "clearRateSssPlus" to rate(rows.count { it.achievement >= 1_005_000 }, total)
+                    "clearRateAp" to rate(s?.ap ?: 0, total),
+                    "clearRateS" to rate(s?.s ?: 0, total),
+                    "clearRateSs" to rate(s?.ss ?: 0, total),
+                    "clearRateSss" to rate(s?.sss ?: 0, total),
+                    "clearRateSssPlus" to rate(s?.sssPlus ?: 0, total)
                 )
             }
             if (details.isEmpty()) null else mapOf("musicId" to id.toLong(), "nationalDataDetailList" to details)
         }
+    }
+}
+
+/**
+ * Keeps the finished GetGameNationalData answer per set of requested levels for [ttlMillis]. Every login asks for it
+ * and counting reads every player's best scores. While one request recounts, others asking for the same levels wait
+ * for it instead of counting too.
+ */
+class Mai2NationalCache(private val ttlMillis: Long = 5 * 60_000L, private val now: () -> Long = System::currentTimeMillis) {
+    private class Entry(val at: Long, val json: String)
+
+    private val entries = ConcurrentHashMap<Set<Int>, Entry>()
+
+    fun get(levels: Set<Int>, build: () -> String): String {
+        entries[levels]?.takeIf { now() - it.at < ttlMillis }?.let { return it.json }
+        return entries.compute(levels) { _, old ->
+            old?.takeIf { now() - it.at < ttlMillis } ?: Entry(now(), build())
+        }!!.json
     }
 }

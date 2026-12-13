@@ -1,5 +1,6 @@
 package icu.samnyan.aqua.sega.maimai2
 
+import icu.samnyan.aqua.sega.maimai2.model.Mai2GhostRef
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserDetail
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserFriendSeasonRanking
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserGhost
@@ -15,7 +16,7 @@ object Mai2VsGhost {
     const val MAX_RETURNED = 15
     const val MAX_STORED_PER_USER = 30
 
-    fun encodeBits(bits: List<Byte>?) = bits.orEmpty().joinToString(",") { (it.toInt() and 0xFF).toString() }
+    fun encodeBits(bits: List<Int>?) = bits.orEmpty().joinToString(",") { (it and 0xFF).toString() }
 
     fun decodeBits(text: String): List<Int> =
         if (text.isBlank()) emptyList() else text.split(',').mapNotNull { it.trim().toIntOrNull() }
@@ -51,8 +52,8 @@ object Mai2VsGhost {
      * Picks the ghosts to send: one per player first, the players closest in rating to [myRating] first,
      * then more songs from those same players until [limit]. [recent] must be newest first.
      */
-    fun select(recent: List<Mai2UserGhostEntry>, myRating: Int, limit: Int = MAX_RETURNED): List<Mai2UserGhostEntry> {
-        val byUser = recent.groupBy { it.user.id }.values
+    fun select(recent: List<Mai2GhostRef>, myRating: Int, limit: Int = MAX_RETURNED): List<Mai2GhostRef> {
+        val byUser = recent.groupBy { it.userId }.values
             .sortedBy { abs(it.first().rate - myRating) }
         val firsts = byUser.map { it.first() }
         val picked = firsts.take(limit).toMutableList()
@@ -67,15 +68,15 @@ object Mai2VsGhost {
      * time) come last: first other players, then other songs of the same players, and only when that is still
      * not enough the avoided ghosts themselves, so a small server still hands out real ghosts instead of NPCs.
      */
-    fun select(recent: List<Mai2UserGhostEntry>, myRating: Int, avoid: Set<Long>, limit: Int = MAX_RETURNED): List<Mai2UserGhostEntry> {
+    fun select(recent: List<Mai2GhostRef>, myRating: Int, avoid: Set<Long>, limit: Int = MAX_RETURNED): List<Mai2GhostRef> {
         if (avoid.isEmpty()) return select(recent, myRating, limit)
-        val avoidedPlayers = recent.filter { it.id in avoid }.mapTo(HashSet()) { it.user.id }
+        val avoidedPlayers = recent.filter { it.id in avoid }.mapTo(HashSet()) { it.userId }
         val tiers = listOf(
-            recent.filter { it.user.id !in avoidedPlayers },
-            recent.filter { it.user.id in avoidedPlayers && it.id !in avoid },
+            recent.filter { it.userId !in avoidedPlayers },
+            recent.filter { it.userId in avoidedPlayers && it.id !in avoid },
             recent.filter { it.id in avoid },
         )
-        val picked = mutableListOf<Mai2UserGhostEntry>()
+        val picked = mutableListOf<Mai2GhostRef>()
         for (tier in tiers) {
             if (picked.size >= limit) break
             picked += select(tier, myRating, limit - picked.size)

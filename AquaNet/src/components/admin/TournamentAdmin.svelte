@@ -181,7 +181,7 @@
 {#if form}
   <section class="card">
     <div class="card-header">
-      <div><h2>{form.isNew ? `新建${gameLabel}大赛` : `编辑${gameLabel}大赛 #${form.id}`}</h2><p>时间按服务器时间计算；同一个 credit 内打完全部课题曲才计入成绩，总分为各曲分数之和（BASIC / ADVANCED / EXPERT 分别扣 3% / 2% / 1%）。{game === "mai2" ? "" : "中二和音击没有 credit 编号，会按曲序重新开始或相隔超过 20 分钟视为新的一局。"}</p></div>
+      <div><h2>{form.isNew ? `新建${gameLabel}大赛` : `编辑${gameLabel}大赛 #${form.id}`}</h2><p>时间按日本时间计算（北京时间加 1 小时）；同一个 credit 内打完全部课题曲才计入成绩，总分为各曲分数之和（BASIC / ADVANCED / EXPERT 分别扣 3% / 2% / 1%）。{game === "mai2" ? "" : "中二和音击没有 credit 编号，会按曲序重新开始或相隔超过 20 分钟视为新的一局。"}</p></div>
     </div>
     <form class="tournament-form" on:submit|preventDefault={submit}>
       <label class="field"><span class="field-label">大赛 ID</span>

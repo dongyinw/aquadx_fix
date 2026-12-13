@@ -14,6 +14,7 @@ import icu.samnyan.aqua.sega.util.BasicMapper
 import icu.samnyan.aqua.spring.Metrics
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * @author samnyan (privateamusement@protonmail.com)
@@ -27,8 +28,11 @@ class UploadUserPlaylogHandler(
 ) : BaseHandler {
     data class BacklogEntry(val time: Long, val playlog: Mai2UserPlaylog)
     companion object {
+        /** Plays of players without a profile yet. The lists are never changed, only replaced, so any thread may read them. */
         @JvmStatic
-        val playBacklog = mutableMapOf<Long, MutableList<BacklogEntry>>()
+        val playBacklog = ConcurrentHashMap<Long, List<BacklogEntry>>()
+        const val BACKLOG_MILLIS = 300_000L
+        private const val BACKLOG_MAX = 6
 
         val VALID_GAME_IDS = setOf("SDEZ", "SDGA", "SDGB")
         val log = logger()
@@ -65,10 +69,9 @@ class UploadUserPlaylogHandler(
 
         // If the user hasn't registered (first play), save the playlog to a backlog
         else {
-            playBacklog.putIfAbsent(uid, mutableListOf())
-            playBacklog[uid]?.apply {
-                add(BacklogEntry(millis(), playlog))
-                if (size > 6) clear()  // Prevent abuse
+            // Returning null drops the entry: too many plays without a profile is abuse
+            playBacklog.compute(uid) { _, old ->
+                (old.orEmpty() + BacklogEntry(millis(), playlog)).takeIf { it.size <= BACKLOG_MAX }
             }
         }
 
@@ -77,10 +80,9 @@ class UploadUserPlaylogHandler(
 
     @Scheduled(fixedDelay = 60_000)
     fun cleanBacklog() {
-        // Clean all backlog entries that are older than 5 minutes
+        // Drop the plays of everyone who sent nothing for 5 minutes
         val now = millis()
-        playBacklog.filter { (_, v) -> v.isEmpty() || v[0].time - now > 300_000 }.toList()
-            .forEach { (k, _) -> playBacklog.remove(k) }
+        playBacklog.values.removeIf { v -> now - v.last().time > BACKLOG_MILLIS }
     }
 
     private fun tryParseGameVersion(version: Int): String? {

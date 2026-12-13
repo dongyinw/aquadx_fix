@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.text.Charsets.UTF_8
 import kotlin.jvm.optionals.getOrNull
 import kotlin.reflect.KMutableProperty1
-import kotlin.reflect.full.memberProperties
+import kotlin.reflect.full.declaredMemberProperties
 
 @RestController
 @API("api/v2/game/mai2")
@@ -35,6 +35,20 @@ class Maimai2(
     override val userMusicRepo: Mai2UserMusicDetailRepo,
     val repos: Mai2Repos,
 ) : GameApiController<Mai2UserDetail>("mai2", Mai2UserDetail::class) {
+    companion object {
+        /** The icon that shows the player's own picture. */
+        const val CUSTOM_PORTRAIT_ICON = 10
+
+        /** The game options themselves; inherited properties like the row id and the owner must not be settable. */
+        @Suppress("UNCHECKED_CAST")
+        private val OPTION_FIELDS = Mai2UserOption::class.declaredMemberProperties
+            .filter { it is KMutableProperty1<*, *> && it.returnType.classifier == Int::class }
+            .associate { it.name to it as KMutableProperty1<Mai2UserOption, Int> }
+
+        /** Every option is an index into a short list or a volume. */
+        private val OPTION_RANGE = 0..999
+    }
+
     override suspend fun trend(@RP username: Str): List<TrendOut> = us.cardByName(username) { card ->
         findTrend(playlogRepo.findByUserCardExtId(card.extId)
             .map { TrendLog(it.playDate, it.afterRating) })
@@ -44,7 +58,11 @@ class Maimai2(
     override val shownRanks = mai2Scores.filter { it.first >= 97 * 10000 }
     override val settableFields: Map<String, (Mai2UserDetail, String) -> Unit> by lazy { mapOf(
         "userName" to usernameCheck(false),
-        "iconId" to { u, v -> u.iconId = v.int() },
+        "iconId" to { u, v ->
+            val icon = v.int()
+            if (icon == CUSTOM_PORTRAIT_ICON) features.require(Feature.CUSTOM_AVATAR)
+            u.iconId = icon
+        },
         "plateId" to { u, v -> u.plateId = v.int() },
         "titleId" to { u, v -> u.titleId = v.int() },
         "frameId" to { u, v -> u.frameId = v.int() },
@@ -121,10 +139,10 @@ class Maimai2(
     suspend fun changeName(@RP token: String, @RP newName: String) = us.jwt.auth(token) { u ->
         features.require(Feature.RENAME)
         val newNameFull = toFullWidth(newName)
+        if (newNameFull.isBlank()) 400 - "Username cannot be blank"
+        if (newNameFull.length > 8) 400 - "Username too long"
         if (nameReview.enabled) {
             // With review on the name is only recorded here; it is written once an admin approves it.
-            if (newNameFull.isBlank()) 400 - "Username cannot be blank"
-            if (newNameFull.length > 8) 400 - "Username too long"
             val current = us.cardByName(u.username) { card -> (userDataRepo.findByCard(card) ?: (404 - "User not found")).userName }
             nameReview.submit(u, name, current, newNameFull)
             return@auth mapOf("newName" to newNameFull, "pending" to true)
@@ -175,10 +193,10 @@ class Maimai2(
     @API("user-option-set")
     override suspend fun userOptionSet(@RP token: String, @RP field: String, @RP value: Int): Any = us.jwt.auth(token) { u ->
         val gameOptions = repos.userOption.findSingleByUser_Card_ExtId(u.ghostCard.extId)
-        val property = Mai2UserOption::class.memberProperties.filterIsInstance<KMutableProperty1<Any, Any?>>().find{ it.name == field }
+        val property = OPTION_FIELDS[field]
 
-        if (property != null && gameOptions != null) {
-            property.setter.call(gameOptions, value)
+        if (property != null && gameOptions != null && value in OPTION_RANGE) {
+            property.set(gameOptions, value)
             repos.userOption.save(gameOptions)
             200 - "Success"
         } else
@@ -222,7 +240,9 @@ class Maimai2(
     }
 
     val photoDir = UploadUserPhotoHandler.uploadDir.toFile().canonicalFile
-    val photoHashMap = ConcurrentHashMap<String, String>()
+    private val photoHashMap = ConcurrentHashMap<String, String>()
+    /** The other direction, to open a photo by its hash without searching */
+    private val photoNames = ConcurrentHashMap<String, String>()
 
     // creating a ton of SHA256 hashes every launch *probably* isn't ideal but it's better than exposing token AND extid...
 
@@ -232,14 +252,14 @@ class Maimai2(
             .digest(value.toByteArray(UTF_8)).toHexString()
     }
 
+    /** Hash of a photo's filename as to not expose details */
+    private fun photoHash(name: Str) = photoHashMap.computeIfAbsent(name) { myPhotoGetHash(it) }.also { photoNames[it] = name }
+
     @PostConstruct
     fun myPhotoInit() = thread {
         photoDir.listFiles()
             ?.map { it.name }
-            ?.map {
-                // generate hash of photo filename as to not expose details
-                photoHashMap[it] = myPhotoGetHash(it)
-            }
+            ?.forEach(::photoHash)
     }
 
     @API("my-photo")
@@ -256,9 +276,7 @@ class Maimai2(
             ?: emptyList()
 
         if (page == null) {
-            files.map {
-                photoHashMap.computeIfAbsent(it) { f -> myPhotoGetHash(f) }
-            }
+            files.map(::photoHash)
         } else {
             val pageSize = (size ?: 12).coerceIn(1, 100)
             val total = files.size
@@ -267,9 +285,7 @@ class Maimai2(
             // instead of an empty grid, and the offset can no longer overflow Int
             val pageNum = page.coerceIn(1, maxOf(1, totalPages))
             val pagedFiles = files.drop((pageNum - 1) * pageSize).take(pageSize)
-            val photos = pagedFiles.map {
-                photoHashMap.computeIfAbsent(it) { f -> myPhotoGetHash(f) }
-            }
+            val photos = pagedFiles.map(::photoHash)
             mapOf(
                 "photos" to photos,
                 "page" to pageNum,
@@ -282,7 +298,7 @@ class Maimai2(
 
     @API("my-photo/{fileName}", produces = [MediaType.IMAGE_JPEG_VALUE])
     suspend fun accessMyPhoto(@PV fileName: Str): ByteArray {
-        val trueFileName = photoHashMap.entries.firstOrNull { it.value == fileName }?.key
+        val trueFileName = photoNames[fileName]
         if (trueFileName.isNullOrEmpty()) 404 - "Photo does not exist"
         val file = (photoDir / trueFileName)
         return file.readBytes()

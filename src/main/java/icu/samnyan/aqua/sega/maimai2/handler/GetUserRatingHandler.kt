@@ -19,7 +19,6 @@ class GetUserRatingHandler(
 ) : BaseHandler {
     override fun handle(request: Map<String, Any>): Any {
         val userId = (request["userId"] as Number?)!!.toLong()
-        val empty: List<Mai2UserRate> = ArrayList()
 
         val ur = UserRating()
 
@@ -27,19 +26,18 @@ class GetUserRatingHandler(
             ur.rating = it.playerRating
         }
 
+        val stored = repos.userGeneralData.findByUser_Card_ExtIdAndPropertyKeyIn(userId, RATING_KEYS).associate { it.propertyKey to it.propertyValue }
+        fun rates(key: String) = stored[key]?.let(::loadRateData) ?: emptyList()
+
         // Old charts (standard) = 25
-        ur.ratingList = repos.userGeneralData.findByUser_Card_ExtIdAndPropertyKey(userId, "recent_rating")
-            ?.let { loadRateData(it.propertyValue) } ?: empty
+        ur.ratingList = rates("recent_rating")
 
         // New charts (DX) = 15
-        ur.newRatingList = repos.userGeneralData.findByUser_Card_ExtIdAndPropertyKey(userId, "recent_rating_new")
-            ?.let { loadRateData(it.propertyValue) } ?: empty
+        ur.newRatingList = rates("recent_rating_new")
 
-        ur.nextRatingList = repos.userGeneralData.findByUser_Card_ExtIdAndPropertyKey(userId, "recent_rating_next")
-            ?.let { loadRateData(it.propertyValue) } ?: empty
+        ur.nextRatingList = rates("recent_rating_next")
 
-        ur.nextNewRatingList = repos.userGeneralData.findByUser_Card_ExtIdAndPropertyKey(userId, "recent_rating_next_new")
-            ?.let { loadRateData(it.propertyValue) } ?: empty
+        ur.nextNewRatingList = rates("recent_rating_next_new")
 
         ur.udemae = repos.userUdemae.findSingleByUser_Card_ExtId(userId) ?: Mai2UserUdemae()
 
@@ -47,6 +45,10 @@ class GetUserRatingHandler(
             "userId" to userId,
             "userRating" to ur
         )
+    }
+
+    companion object {
+        val RATING_KEYS = listOf("recent_rating", "recent_rating_new", "recent_rating_next", "recent_rating_next_new")
     }
 
     fun loadRateData(value: String) = value.split(",").filter { it.isNotBlank() }.map {

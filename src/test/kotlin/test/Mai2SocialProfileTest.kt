@@ -39,6 +39,7 @@ private class SocialProfileFixture {
         `when`(cards.findByLuid(physical.luid)).thenReturn(physical)
         `when`(repos.userData.findByCardExtId(ghost.extId)).thenReturn(profile)
         `when`(repos.userData.findById(other.id)).thenReturn(Optional.of(other))
+        `when`(repos.userData.findWithAccount(anyCollection())).thenAnswer { listOf(profile, other).filter { p -> p.id in it.getArgument<Collection<Long>>(0) } }
         `when`(repos.userGeneralData.findByUserAndPropertyKey(profile, "favorite_rival")).thenReturn(null)
         `when`(friends.findForUser(profile.id)).thenReturn(listOf(Mai2SocialFriend(
             userLowId = profile.id, userHighId = other.id,

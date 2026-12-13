@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.security.MessageDigest
 import java.time.format.DateTimeFormatter
-import kotlin.reflect.full.declaredMemberProperties
 
 /**
  * @author samnyan (privateamusement@protonmail.com)
@@ -69,33 +68,26 @@ class Maimai2ServletController(
     companion object {
         private val log = logger()
         private val empty = listOf<Any>()
+        private val LARGE_REQUESTS = setOf("UpsertUserAllApi", "UploadUserPhotoApi", "UploadUserPortraitApi")
         private val GAME_SETTING_DATE_FMT = DateTimeFormatter.ofPattern("2010-01-01 HH:mm:00.0")
         private val GAME_SETTING_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:00")
     }
 
     init { initApis() }
 
-    val endpointList = setOf("GetGameRankingApi","GetUserCharacterApi","GetUserItemApi","GetUserPortraitApi",
-        "GetUserRatingApi","UploadUserPhotoApi","UploadUserPlaylogApi","UploadUserPortraitApi","UpsertUserAllApi",
-        "CMGetUserCardApi","CMGetUserCardPrintErrorApi","CMGetUserDataApi","CMGetUserItemApi","CMUpsertUserPrintApi",
-        "GetUserFavoriteItemApi")
+    val handlers: Map<String, SpecialHandler> = initH
 
-    val members = this::class.declaredMemberProperties
-    val handlers: Map<String, SpecialHandler> = initH + endpointList.associateWith { api ->
-        val name = api.replace("Api", "").lowercase()
-        (members.find { it.name.lowercase() == name } ?: members.find { it.name.lowercase() == name.replace("cm", "") })
-            ?.let { (it.call(this) as BaseHandler).toSpecial() }
-            ?: initH[api] ?: initH[api.replace("CM", "")]
-            ?: throw IllegalArgumentException("Mai2: No handler found for $api")
-    }
+    /** Hashed endpoint name -> real name */
+    private val hashNames = hashes.flatMap { (name, values) -> values.map { it to name } }.toMap()
 
     @API("/{api}")
     fun handle(@PathVariable api: String, @RequestBody data: Map<String, Any>, req: HttpServletRequest): Any {
         val token = TokenChecker.tokenShort()
 
-        val apiFriendlyName = if (api.lowercase() == api && api.length == 32)
-            ((hashes.filter { it.value.contains(api) }.keys.firstOrNull()?.str ?: api) + " (encrypt)") else api
-        log.info("$token : $apiFriendlyName < ${data.toJson()}")
+        val plainName = hashNames[api] ?: api
+        val apiFriendlyName = if (plainName != api) "$plainName (encrypt)" else api
+        // Saves and pictures are huge, so only their start is logged.
+        log.info("$token : $apiFriendlyName < ${data.toJson().let { if (plainName in LARGE_REQUESTS) it.truncate(500) else it }}")
 
         val noop = """{"returnCode":1,"apiName":"com.sega.maimai2servlet.api.$api"}"""
         if (!handlers.containsKey(api)) {
@@ -104,10 +96,10 @@ class Maimai2ServletController(
         }
 
         // Only record the counter metrics if the API is known.
-        Metrics.counter("aquadx_maimai2_api_call", "api" to api).increment()
+        Metrics.counter("aquadx_maimai2_api_call", "api" to plainName).increment()
 
         return try {
-            Metrics.timer("aquadx_maimai2_api_latency", "api" to api).recordCallable {
+            Metrics.timer("aquadx_maimai2_api_latency", "api" to plainName).recordCallable {
                 val ctx = RequestContext(req, data.mut)
                 serialize(api, handlers[api]!!(ctx) ?: noop).also {
                     log.info("$token : $apiFriendlyName > ${it.truncate(500)}")
@@ -116,7 +108,7 @@ class Maimai2ServletController(
         } catch (e: Exception) {
             Metrics.counter(
                 "aquadx_maimai2_api_error",
-                "api" to api, "error" to e.simpleDescribe()
+                "api" to plainName, "error" to e.simpleDescribe()
             ).increment()
 
             if (e is ApiException) {

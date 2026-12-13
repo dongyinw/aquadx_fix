@@ -3,6 +3,7 @@ package icu.samnyan.aqua.net.games.mai2.circle
 import ext.*
 import icu.samnyan.aqua.net.db.AquaNetUser
 import icu.samnyan.aqua.net.db.AquaUserServices
+import icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService
 import icu.samnyan.aqua.sega.general.model.Card
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
 import icu.samnyan.aqua.sega.maimai2.model.request.Mai2CircleChallengeUpload
@@ -20,7 +21,9 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.stereotype.Service
+import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.bind.annotation.RestController
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -123,6 +126,9 @@ interface Mai2CircleMemberRepo : JpaRepository<Mai2CircleMemberEntity, Long> {
     fun findByCircleIdOrderByPointDescJoinedAtAsc(circleId: Long): List<Mai2CircleMemberEntity>
     fun countByCircleId(circleId: Long): Long
     fun findAllByCircleId(circleId: Long): List<Mai2CircleMemberEntity>
+    @Query("select coalesce(sum(m.point), 0) from Mai2CircleMemberEntity m where m.circleId = :circleId")
+    fun sumPoint(@Param("circleId") circleId: Long): Long
+    fun findFirstByCircleIdAndAimeExtIdNotOrderByJoinedAtAscIdAsc(circleId: Long, aimeExtId: Long): Mai2CircleMemberEntity?
     fun findByPointMonth(pointMonth: String): List<Mai2CircleMemberEntity>
     @Query("select min(m.pointMonth) from Mai2CircleMemberEntity m where m.pointMonth <> '' and m.pointMonth < :current")
     fun oldestPendingMonth(@Param("current") current: String): String?
@@ -168,20 +174,33 @@ class Mai2CircleService(
     private val results: Mai2CircleResultRepo,
     private val challenges: Mai2CircleChallengeRepo,
     private val season: Mai2CircleSeasonService,
+    private val festa: Mai2FestaService,
+    txManager: PlatformTransactionManager,
 ) {
+    private val tx = TransactionTemplate(txManager)
+
+    /** Runs [block] in a transaction that starts after a pending month was settled, so it never sees last month's points. */
+    private fun <T> settled(block: () -> T): T {
+        season.ensureSettled()
+        @Suppress("UNCHECKED_CAST")
+        return tx.execute { block() } as T
+    }
+
     private val dateFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
     private fun nowString() = LocalDateTime.now().format(dateFormat)
 
-    private suspend fun <T> withPlayer(token: String, aimeId: String, action: (Card, Long, String) -> T): T =
+    private fun <T> withPlayer(token: String, aimeId: String, action: (Card, Long, String) -> T): T =
         us.jwt.auth(token) { account ->
             val card = us.cardRepo.findByLuid(aimeId)
                 ?: aimeId.toLongOrNull()?.let(us.cardRepo::findByExtId)
                 ?: (404 - "Card not found")
             if (card.aquaUser?.auId != account.auId) (403 - "Card is not linked to this account")
-            val profile = mai2.userData.findByCardExtId(card.extId)
-                ?: (404 - "Maimai DX profile not found on this card")
-            action(card, profile.id, profile.userName)
+            // Linked physical cards use the same account profile as the game server.
+            val profileCard = account.ghostCard
+            val profile = mai2.userData.findByCardExtId(profileCard.extId)
+                ?: (404 - "Maimai DX profile not found on this account")
+            action(profileCard, profile.id, profile.userName)
         }
 
     private fun pageIndex(page: Int?) = (page ?: 0).coerceIn(0, 100_000)
@@ -237,9 +256,12 @@ class Mai2CircleService(
         if (members.findByAimeExtId(extId) != null) (409 - "This card already belongs to a circle")
     }
 
-    @Transactional
-    suspend fun userCircleInfo(token: String, aimeId: String): Map<String, Any?> = withPlayer(token, aimeId) { card, _, userName ->
-        season.ensureSettled()
+    // The login check writes to the session, so it stays out of the transaction: the website sends several requests at
+    // once, and their transactions would run into each other there.
+    fun userCircleInfo(token: String, aimeId: String): Map<String, Any?> =
+        withPlayer(token, aimeId) { card, _, userName -> settled { circleInfoOf(card, userName) } }
+
+    private fun circleInfoOf(card: Card, userName: String): Map<String, Any?> {
         val member = members.findByAimeExtId(card.extId)
         val circle = member?.let { circles.findById(it.circleId).orElse(null) }
         val challenge = circle?.let(season::challengeOf)
@@ -251,19 +273,19 @@ class Mai2CircleService(
             "userAchievement" to if (member.challengeDate == challenge.updateDate) member.challengeAchievement else 0,
             "completed" to challenge.rewardStatus,
         ) else null
-        mapOf(
+        return mapOf(
             "joinedCircle" to circle?.let(::circleView),
             "circleChallenge" to challengeView,
             "userCircleData" to member?.let { mapOf("id" to it.id, "circleId" to it.circleId, "lastLoginDate" to it.lastLoginDate) },
             "userCirclePointData" to member?.let { mapOf("id" to it.id, "circleId" to it.circleId, "userName" to userName, "aggrDate" to season.currentMonth(), "point" to it.point, "recordDate" to it.lastLoginDate, "rewardGet" to false) },
-            "userCirclePointRankingResult" to if (circle != null && member != null) gameUserCirclePointRanking(card.extId) else null,
+            "userCirclePointRankingResult" to if (circle != null && member != null) pointRankingOf(card.extId) else null,
             "userCircleChallenge" to challengeView,
             "isCircleOwner" to (circle?.ownerExtId == card.extId),
         )
     }
 
     @Transactional(readOnly = true)
-    suspend fun publicCircles(token: String, aimeId: String, page: Int?): CirclePage<Map<String, Any?>> = withPlayer(token, aimeId) { _, _, _ ->
+    fun publicCircles(token: String, aimeId: String, page: Int?): CirclePage<Map<String, Any?>> = withPlayer(token, aimeId) { _, _, _ ->
         val p = pageIndex(page)
         // Every circle is listed on the website, whether or not it is flagged public.
         val result = circles.findAll(PageRequest.of(p, 10, Sort.by(Sort.Direction.DESC, "createdAt")))
@@ -271,7 +293,7 @@ class Mai2CircleService(
     }
 
     @Transactional(readOnly = true)
-    suspend fun circleMembers(token: String, aimeId: String, page: Int?): CirclePage<Map<String, Any?>> = withPlayer(token, aimeId) { card, _, _ ->
+    fun circleMembers(token: String, aimeId: String, page: Int?): CirclePage<Map<String, Any?>> = withPlayer(token, aimeId) { card, _, _ ->
         val member = members.findByAimeExtId(card.extId) ?: (404 - "Circle not found")
         val circle = circles.findById(member.circleId).orElse(null) ?: (404 - "Circle not found")
         requireOwner(circle, card.extId)
@@ -281,7 +303,7 @@ class Mai2CircleService(
     }
 
     @Transactional(readOnly = true)
-    suspend fun joinRequests(token: String, aimeId: String, page: Int?): CirclePage<Map<String, Any?>> = withPlayer(token, aimeId) { card, _, _ ->
+    fun joinRequests(token: String, aimeId: String, page: Int?): CirclePage<Map<String, Any?>> = withPlayer(token, aimeId) { card, _, _ ->
         val member = members.findByAimeExtId(card.extId) ?: (404 - "Circle not found")
         val circle = circles.findById(member.circleId).orElse(null) ?: (404 - "Circle not found")
         requireOwner(circle, card.extId)
@@ -302,7 +324,7 @@ class Mai2CircleService(
     }
 
     @Transactional
-    suspend fun createCircle(token: String, aimeId: String, input: CircleInput): Boolean = withPlayer(token, aimeId) { card, _, _ ->
+    fun createCircle(token: String, aimeId: String, input: CircleInput): Boolean = withPlayer(token, aimeId) { card, _, _ ->
         requireNoCircle(card.extId)
         if (input.circleName.isBlank() || input.circleName.trim().length > 32) (400 - "Circle name must be 1-32 characters")
         val circle = circles.saveAndFlush(Mai2CircleEntity(
@@ -315,7 +337,7 @@ class Mai2CircleService(
     }
 
     @Transactional
-    suspend fun updateCircle(token: String, aimeId: String, input: CircleInput): Boolean = withPlayer(token, aimeId) { card, _, _ ->
+    fun updateCircle(token: String, aimeId: String, input: CircleInput): Boolean = withPlayer(token, aimeId) { card, _, _ ->
         val circle = ownerCircle(card.extId)
         if (input.circleName.isBlank() || input.circleName.trim().length > 32) (400 - "Circle name must be 1-32 characters")
         circle.circleName = input.circleName.trim()
@@ -328,49 +350,36 @@ class Mai2CircleService(
     }
 
     @Transactional
-    suspend fun requestJoin(token: String, aimeId: String, circleId: Long): Boolean = withPlayer(token, aimeId) { card, _, _ ->
+    fun requestJoin(token: String, aimeId: String, circleId: Long): Boolean = withPlayer(token, aimeId) { card, _, _ ->
         requireNoCircle(card.extId)
         val circle = circles.findById(circleId).orElse(null) ?: (404 - "Circle not found")
-        if (circle.isAllowAnyoneJoin) addMember(circle.id, card.extId)
-        else {
-            val existing = requests.findByAimeExtId(card.extId)
-            if (existing != null) {
-                if (existing.circleId == circle.id) (409 - "Join request already exists")
-                requests.delete(existing)
-            }
-            requests.save(Mai2CircleJoinRequestEntity(circleId = circle.id, aimeExtId = card.extId))
-        }
+        join(circle, card.extId)
         true
     }
 
     @Transactional
-    suspend fun requestJoinByCode(token: String, aimeId: String, circleCode: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
+    fun requestJoinByCode(token: String, aimeId: String, circleCode: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
         val circle = circles.findByCircleCodeIgnoreCase(circleCode.trim()) ?: (404 - "Circle not found")
         requireNoCircle(card.extId)
-        if (circle.isAllowAnyoneJoin) addMember(circle.id, card.extId)
-        else {
-            val existing = requests.findByAimeExtId(card.extId)
-            if (existing?.circleId == circle.id) (409 - "Join request already exists")
-            if (existing != null) requests.delete(existing)
-            requests.save(Mai2CircleJoinRequestEntity(circleId = circle.id, aimeExtId = card.extId))
-        }
+        join(circle, card.extId)
         true
     }
 
     @Transactional
-    suspend fun approve(token: String, aimeId: String, userCode: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
+    fun approve(token: String, aimeId: String, userCode: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
         val circle = ownerCircle(card.extId)
         val extId = userCode.toLongOrNull() ?: (400 - "Invalid player code")
         val request = requests.findByAimeExtId(extId) ?: (404 - "Join request not found")
         if (request.circleId != circle.id) (404 - "Join request not found")
         requireNoCircle(extId)
+        requireJoinAllowed()
         addMember(circle.id, extId)
         requests.delete(request)
         true
     }
 
     @Transactional
-    suspend fun reject(token: String, aimeId: String, userCode: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
+    fun reject(token: String, aimeId: String, userCode: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
         val circle = ownerCircle(card.extId)
         val extId = userCode.toLongOrNull() ?: (400 - "Invalid player code")
         requests.deleteByCircleIdAndAimeExtId(circle.id, extId)
@@ -378,7 +387,7 @@ class Mai2CircleService(
     }
 
     @Transactional
-    suspend fun kick(token: String, aimeId: String, userCode: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
+    fun kick(token: String, aimeId: String, userCode: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
         val circle = ownerCircle(card.extId)
         val extId = userCode.toLongOrNull() ?: (400 - "Invalid player code")
         if (extId == circle.ownerExtId) (400 - "The circle owner cannot be removed")
@@ -387,7 +396,7 @@ class Mai2CircleService(
     }
 
     @Transactional
-    suspend fun exitCircle(token: String, aimeId: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
+    fun exitCircle(token: String, aimeId: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
         val member = members.findByAimeExtId(card.extId) ?: (404 - "Circle not found")
         val circle = circles.findById(member.circleId).orElse(null) ?: (404 - "Circle not found")
         if (circle.ownerExtId == card.extId) (400 - "The owner must dissolve the circle")
@@ -396,9 +405,24 @@ class Mai2CircleService(
     }
 
     @Transactional
-    suspend fun dissolveCircle(token: String, aimeId: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
+    fun dissolveCircle(token: String, aimeId: String): Boolean = withPlayer(token, aimeId) { card, _, _ ->
         circles.delete(ownerCircle(card.extId))
         true
+    }
+
+    /**
+     * Takes a player whose account is deleted out of the circles. A circle they own goes to the member who has been
+     * there the longest, or is dissolved when nobody is left.
+     */
+    @Transactional
+    fun forgetPlayer(extId: Long) {
+        requests.findByAimeExtId(extId)?.let(requests::delete)
+        val member = members.findByAimeExtId(extId) ?: return
+        members.delete(member)
+        val circle = circles.findById(member.circleId).orElse(null)?.takeIf { it.ownerExtId == extId } ?: return
+        val next = members.findFirstByCircleIdAndAimeExtIdNotOrderByJoinedAtAscIdAsc(circle.id, extId)
+        if (next == null) circles.delete(circle)
+        else circles.save(circle.also { it.ownerExtId = next.aimeExtId; it.updatedAt = LocalDateTime.now() })
     }
 
     private fun ownerCircle(extId: Long): Mai2CircleEntity {
@@ -406,6 +430,21 @@ class Mai2CircleService(
         val circle = circles.findById(member.circleId).orElse(null) ?: (404 - "Circle not found")
         requireOwner(circle, extId)
         return circle
+    }
+
+    private fun requireJoinAllowed() {
+        if (festa.circleJoinBlocked()) (403 - "Circles cannot be joined during the current festa")
+    }
+
+    private fun join(circle: Mai2CircleEntity, extId: Long) {
+        requireJoinAllowed()
+        if (circle.isAllowAnyoneJoin) return addMember(circle.id, extId)
+        val existing = requests.findByAimeExtId(extId)
+        if (existing?.circleId == circle.id) (409 - "Join request already exists")
+        // A player has one request at most (unique key). Deleting it and inserting a new one fails, because Hibernate
+        // sends the insert first, so the request is moved to the new circle instead.
+        requests.save(existing?.also { it.circleId = circle.id; it.requestedAt = LocalDateTime.now() }
+            ?: Mai2CircleJoinRequestEntity(circleId = circle.id, aimeExtId = extId))
     }
 
     private fun addMember(circleId: Long, extId: Long) {
@@ -421,17 +460,18 @@ class Mai2CircleService(
         throw IllegalStateException("Unable to generate a circle code")
     }
 
-    @Transactional
-    fun gameUserCircleData(extId: Long): Map<String, Any?> {
-        season.ensureSettled()
+    fun gameUserCircleData(extId: Long): Map<String, Any?> = settled { circleDataOf(extId) }
+
+    private fun circleDataOf(extId: Long): Map<String, Any?> {
         val none = mapOf("circleId" to 0, "circleName" to "一緒に歌おう！", "isPlace" to false, "circleClass" to 0, "lastLoginDate" to "", "circlePointRankingList" to emptyList<Any>(), "mapBonusId" to 0, "lastMapBonusDate" to "")
         val member = members.findByAimeExtId(extId) ?: return none
         val circle = circles.findById(member.circleId).orElse(null) ?: return none
         member.lastLoginDate = nowString()
         members.save(member)
         val all = members.findByCircleIdOrderByPointDescJoinedAtAsc(circle.id)
+        val names = mai2.userData.findNames(all.map { it.aimeExtId }).associate { it.extId to it.userName }
         val ranking = all.mapIndexed { index, entry ->
-            mapOf("userId" to entry.aimeExtId, "userName" to (mai2.userData.findByCardExtId(entry.aimeExtId)?.userName ?: ""), "rank" to index + 1, "point" to entry.point)
+            mapOf("userId" to entry.aimeExtId, "userName" to (names[entry.aimeExtId] ?: ""), "rank" to index + 1, "point" to entry.point)
         }
         return mapOf(
             "circleId" to circle.id, "circleName" to circle.circleName, "isPlace" to circle.isPlace, "circleClass" to circle.circleClass,
@@ -446,9 +486,9 @@ class Mai2CircleService(
         return mapOf("returnCode" to 0, "circleId" to (circle?.id ?: 0L), "aggrDate" to "")
     }
 
-    @Transactional
-    fun gameUserCircleChallenge(extId: Long): Map<String, Any?> {
-        season.ensureSettled()
+    fun gameUserCircleChallenge(extId: Long): Map<String, Any?> = settled { challengeOf(extId) }
+
+    private fun challengeOf(extId: Long): Map<String, Any?> {
         val none = mapOf("userId" to extId, "userCircleChallenge" to null, "circleCircleChallenge" to null, "achievement" to 0)
         val member = members.findByAimeExtId(extId) ?: return none
         val circle = circles.findById(member.circleId).orElse(null)?.takeIf { !it.isPlace } ?: return none
@@ -466,9 +506,9 @@ class Mai2CircleService(
     }
 
     /** The running month's entry the cabinet adds its points to, plus last month's with the "already rewarded" flag. */
-    @Transactional
-    fun gameUserCirclePointData(extId: Long): Map<String, Any?> {
-        season.ensureSettled()
+    fun gameUserCirclePointData(extId: Long): Map<String, Any?> = settled { pointDataOf(extId) }
+
+    private fun pointDataOf(extId: Long): Map<String, Any?> {
         val member = members.findByAimeExtId(extId)
         val circle = member?.let { circles.findById(it.circleId).orElse(null) }
         val userName = mai2.userData.findByCardExtId(extId)?.userName ?: ""
@@ -483,9 +523,9 @@ class Mai2CircleService(
     }
 
     /** How the player's circle did last month: its rank among all circles and its total. Empty when it has no result to show. */
-    @Transactional
-    fun gameUserCirclePointRanking(extId: Long): Map<String, Any?> {
-        season.ensureSettled()
+    fun gameUserCirclePointRanking(extId: Long): Map<String, Any?> = settled { pointRankingOf(extId) }
+
+    private fun pointRankingOf(extId: Long): Map<String, Any?> {
         val member = members.findByAimeExtId(extId)
         val circle = member?.let { circles.findById(it.circleId).orElse(null) }
             ?: return mapOf("circleId" to 0, "circleName" to "一緒に歌おう！", "aggrDate" to "", "lastMonthCircleRank" to 0, "lastMonthPoint" to 0)
@@ -499,16 +539,18 @@ class Mai2CircleService(
     }
 
     /** What the cabinet uploads at the end of a credit that concerns circles. */
-    @Transactional
-    fun applyUpload(extId: Long, points: List<Mai2CirclePointUpload>?, data: Mai2CircleDataUpload?, challengeList: List<Mai2CircleChallengeUpload>?) {
+    fun applyUpload(extId: Long, points: List<Mai2CirclePointUpload>?, data: Mai2CircleDataUpload?, challengeList: List<Mai2CircleChallengeUpload>?) =
+        settled { saveUpload(extId, points, data, challengeList) }
+
+    private fun saveUpload(extId: Long, points: List<Mai2CirclePointUpload>?, data: Mai2CircleDataUpload?, challengeList: List<Mai2CircleChallengeUpload>?) {
         val member = members.findByAimeExtId(extId) ?: return
-        season.ensureSettled()
         val current = season.currentMonth()
         val circle = circles.findById(member.circleId).orElse(null) ?: return
         points?.let { list ->
             // The sum for the running month; entries of another month come from a credit that began before the turn of the month.
             list.lastOrNull { it.circleId == member.circleId && (it.aggrDate.isNullOrBlank() || it.aggrDate == current) && (it.point ?: -1) >= 0 }
-                ?.point?.let { member.point = it }
+                // Within a month the sum only grows; a smaller one is an old save sent again.
+                ?.point?.let { member.point = maxOf(member.point, it) }
             if (list.any { it.circleId == member.circleId && it.rewardGet == true && member.lastPointMonth.isNotEmpty() && it.aggrDate == member.lastPointMonth }) {
                 member.rewardMonth = member.lastPointMonth
             }
@@ -537,41 +579,41 @@ class Mai2CircleService(
 @API("api/game/maimai2")
 class Mai2CircleApi(private val service: Mai2CircleService) {
     @API("circle")
-    suspend fun circle(@RP token: String, @RP aimeId: String, @RP(required = false) page: Int?) = service.publicCircles(token, aimeId, page)
+    fun circle(@RP token: String, @RP aimeId: String, @RP(required = false) page: Int?) = service.publicCircles(token, aimeId, page)
 
     @API("circleMemberUser")
-    suspend fun circleMemberUser(@RP token: String, @RP aimeId: String, @RP(required = false) page: Int?) = service.circleMembers(token, aimeId, page)
+    fun circleMemberUser(@RP token: String, @RP aimeId: String, @RP(required = false) page: Int?) = service.circleMembers(token, aimeId, page)
 
     @API("requestJoinCircleList")
-    suspend fun requestJoinCircleList(@RP token: String, @RP aimeId: String, @RP(required = false) page: Int?) = service.joinRequests(token, aimeId, page)
+    fun requestJoinCircleList(@RP token: String, @RP aimeId: String, @RP(required = false) page: Int?) = service.joinRequests(token, aimeId, page)
 
     @API("userCircleInfo")
-    suspend fun userCircleInfo(@RP token: String, @RP aimeId: String) = service.userCircleInfo(token, aimeId)
+    fun userCircleInfo(@RP token: String, @RP aimeId: String) = service.userCircleInfo(token, aimeId)
 
     @API("createCircle")
-    suspend fun createCircle(@RP token: String, @RP aimeId: String, @RB circle: CircleInput) = service.createCircle(token, aimeId, circle)
+    fun createCircle(@RP token: String, @RP aimeId: String, @RB circle: CircleInput) = service.createCircle(token, aimeId, circle)
 
     @API("updateCircle")
-    suspend fun updateCircle(@RP token: String, @RP aimeId: String, @RB circle: CircleInput) = service.updateCircle(token, aimeId, circle)
+    fun updateCircle(@RP token: String, @RP aimeId: String, @RB circle: CircleInput) = service.updateCircle(token, aimeId, circle)
 
     @API("requestJoinCircle")
-    suspend fun requestJoinCircle(@RP token: String, @RP aimeId: String, @RP circleId: Long) = service.requestJoin(token, aimeId, circleId)
+    fun requestJoinCircle(@RP token: String, @RP aimeId: String, @RP circleId: Long) = service.requestJoin(token, aimeId, circleId)
 
     @API("requestJoinCircleByCode")
-    suspend fun requestJoinCircleByCode(@RP token: String, @RP aimeId: String, @RP circleCode: String) = service.requestJoinByCode(token, aimeId, circleCode)
+    fun requestJoinCircleByCode(@RP token: String, @RP aimeId: String, @RP circleCode: String) = service.requestJoinByCode(token, aimeId, circleCode)
 
     @API("deleteUserToCircle")
-    suspend fun deleteUserToCircle(@RP token: String, @RP aimeId: String, @RP userCode: String) = service.kick(token, aimeId, userCode)
+    fun deleteUserToCircle(@RP token: String, @RP aimeId: String, @RP userCode: String) = service.kick(token, aimeId, userCode)
 
     @API("exitCircle")
-    suspend fun exitCircle(@RP token: String, @RP aimeId: String) = service.exitCircle(token, aimeId)
+    fun exitCircle(@RP token: String, @RP aimeId: String) = service.exitCircle(token, aimeId)
 
     @API("dissolveCircle")
-    suspend fun dissolveCircle(@RP token: String, @RP aimeId: String) = service.dissolveCircle(token, aimeId)
+    fun dissolveCircle(@RP token: String, @RP aimeId: String) = service.dissolveCircle(token, aimeId)
 
     @API("approveUserJoinCircle")
-    suspend fun approveUserJoinCircle(@RP token: String, @RP aimeId: String, @RP userCode: String) = service.approve(token, aimeId, userCode)
+    fun approveUserJoinCircle(@RP token: String, @RP aimeId: String, @RP userCode: String) = service.approve(token, aimeId, userCode)
 
     @API("rejectUserJoinCircle")
-    suspend fun rejectUserJoinCircle(@RP token: String, @RP aimeId: String, @RP userCode: String) = service.reject(token, aimeId, userCode)
+    fun rejectUserJoinCircle(@RP token: String, @RP aimeId: String, @RP userCode: String) = service.reject(token, aimeId, userCode)
 }

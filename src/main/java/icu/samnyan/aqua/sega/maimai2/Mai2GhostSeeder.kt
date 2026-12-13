@@ -78,6 +78,7 @@ class Mai2GhostSeeder(
     @PersistenceContext
     private lateinit var em: EntityManager
 
+    /** One transaction per player, so a pass over everyone never locks the table for long. */
     private val tx = TransactionTemplate(txManager)
     private val log = LoggerFactory.getLogger(Mai2GhostSeeder::class.java)
 
@@ -113,7 +114,7 @@ class Mai2GhostSeeder(
         if (running) return null
         running = true
         return try {
-            tx.execute { seed() }?.also { lastResult = it; log.info("Ghost seed: {} players, {} ghosts written, {} removed", it.players, it.written, it.removed) }
+            seed().also { lastResult = it; log.info("Ghost seed: {} players, {} ghosts written, {} removed", it.players, it.written, it.removed) }
         } catch (e: Exception) {
             log.error("Ghost seed failed", e)
             null
@@ -178,15 +179,24 @@ class Mai2GhostSeeder(
 
     private fun seed(): Result {
         val since = sinceDate()
-        val eligible = eligibleQuery(since, null)
-        val eligibleIds = eligible.map { it.id }.toSet()
+        val eligibleIds = eligibleQuery(since, null).map { it.id }.toSet()
 
-        val written = eligible.sumOf { seedPlayer(it, since) }
+        val written = eligibleIds.sumOf { id ->
+            try {
+                tx.execute { eligibleQuery(since, id).firstOrNull()?.let { seedPlayer(it, since) } ?: 0 } ?: 0
+            } catch (e: Exception) {
+                // One player's broken data must not stop the pass for everyone else.
+                log.warn("Ghost seed of user {} failed", id, e)
+                0
+            }
+        }
 
-        // Players who became ineligible (banned, hidden, opted out) must not keep appearing as opponents.
-        val stale = repos.userGhost.findAll().filter { it.resultNum == 0 && it.user.id !in eligibleIds }
-        repos.userGhost.deleteAll(stale)
-        return Result(LocalDateTime.now().toString().replace('T', ' ').take(19), eligible.size, written, stale.size)
+        // Players who were banned or hid themselves lose every ghost, recordings included. Players who only stopped
+        // playing (or whose card moved away) lose the score-only ones made here; they can be made again any time.
+        val stale = (repos.userGhost.findIdsOfHiddenPlayers() +
+            repos.userGhost.findScoreOnlyRefs().filter { it.userId !in eligibleIds }.map { it.id }).distinct()
+        stale.chunked(500).forEach { ids -> tx.execute { repos.userGhost.deleteAllByIdInBatch(ids) } }
+        return Result(LocalDateTime.now().toString().replace('T', ' ').take(19), eligibleIds.size, written, stale.size)
     }
 }
 

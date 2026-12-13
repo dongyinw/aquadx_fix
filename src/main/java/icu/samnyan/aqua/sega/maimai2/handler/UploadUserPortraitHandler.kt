@@ -49,6 +49,11 @@ class UploadUserPortraitHandler(
             return fail
         }
 
+        if (num < 0 || num >= len) {
+            logger.warn("user $id sent an impossible photo part ($num of $len)")
+            return fail
+        }
+
         try {
             val tmp = path / "$id-up.tmp"
             if (num == 0) Files.deleteIfExists(tmp)

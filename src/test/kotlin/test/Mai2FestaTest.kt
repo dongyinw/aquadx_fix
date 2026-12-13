@@ -72,7 +72,7 @@ private class FestaWorld(festaOn: Boolean = true) {
     val switchStore = mock(PropertyEntryRepository::class.java).also {
         if (festaOn) `when`(it.findByPropertyKey("feature_switches_on")).thenReturn(PropertyEntry("feature_switches_on", "mai2Festa"))
     }
-    val service = Mai2FestaService(festaRepo, circleRepo, userRepo, placeRepo, mai2Circles, mai2Members, FeatureSwitches(switchStore), "Asia/Shanghai")
+    val service = Mai2FestaService(festaRepo, circleRepo, userRepo, placeRepo, mai2Circles, mai2Members, FeatureSwitches(switchStore), testTransactions())
         .also { it.clock = clockAt("2026-12-10T12:00:00") }
 
     fun at(local: String) { service.clock = clockAt(local) }

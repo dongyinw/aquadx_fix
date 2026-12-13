@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.bind.annotation.RestController
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.atomic.AtomicLong
 
 data class Mai2EventOverride(
     val id: Long = 0,
@@ -42,6 +43,9 @@ class Mai2EventManagement(val properties: PropertyEntryRepository, val mapper: B
     private val dateFormat = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss")
     private val extraBuiltinId = 261016011L
 
+    /** Goes up with every change, so cached event lists know when they are out of date. */
+    val revision = AtomicLong()
+
     fun overrides(): List<Mai2EventOverride> = properties.findByPropertyKey(key)?.let {
         mapper.read<List<Mai2EventOverride>>(it.propertyValue)
     } ?: emptyList()
@@ -70,8 +74,8 @@ class Mai2EventManagement(val properties: PropertyEntryRepository, val mapper: B
 
     private fun builtinIds() = gameData.mai2Events.map { it.id }.toSet() + extraBuiltinId
 
-    /** Every event the game can receive, built-in and custom, disabled ones included. */
-    fun overview(now: LocalDateTime = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"))): List<Mai2EventView> {
+    /** Every event the game can receive, built-in and custom, disabled ones included. Cabinets read event dates as JST. */
+    fun overview(now: LocalDateTime = jstNow()): List<Mai2EventView> {
         val builtin = builtinIds()
         val current = now.format(dateFormat)
         return managedEvents().map { e ->
@@ -97,6 +101,7 @@ class Mai2EventManagement(val properties: PropertyEntryRepository, val mapper: B
             current.copy(enabled = enabled, deleted = false)
         existing.propertyValue = mapper.write(entries)
         properties.saveAndFlush(existing)
+        revision.incrementAndGet()
     }
 
     @Synchronized
@@ -110,6 +115,7 @@ class Mai2EventManagement(val properties: PropertyEntryRepository, val mapper: B
         val entries = mapper.read<List<Mai2EventOverride>>(existing.propertyValue).filterNot { it.id == entry.id } + entry
         existing.propertyValue = mapper.write(entries)
         properties.saveAndFlush(existing)
+        revision.incrementAndGet()
     }
 
     @Synchronized
@@ -119,7 +125,18 @@ class Mai2EventManagement(val properties: PropertyEntryRepository, val mapper: B
         val entries = mapper.read<List<Mai2EventOverride>>(existing.propertyValue).filterNot { it.id == id } + current.copy(enabled = false, deleted = true)
         existing.propertyValue = mapper.write(entries)
         properties.saveAndFlush(existing)
+        revision.incrementAndGet()
     }
+}
+
+/** The finished GetGameEvent answer. [Key] holds everything the answer depends on, so a change of any of it rebuilds the list. */
+class Mai2EventCache {
+    data class Key(val eventRevision: Long, val festaRevision: Long, val festaEnabled: Boolean)
+
+    @Volatile private var cached: Pair<Key, String>? = null
+
+    fun get(key: Key, build: () -> String): String =
+        cached?.takeIf { it.first == key }?.second ?: build().also { cached = key to it }
 }
 
 @RestController

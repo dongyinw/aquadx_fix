@@ -1,6 +1,7 @@
 package icu.samnyan.aqua.sega.maimai2.handler
 
 import ext.invoke
+import ext.jstNow
 import ext.logger
 import ext.long
 import ext.parsing
@@ -11,7 +12,6 @@ import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserPrintDetail
 import icu.samnyan.aqua.sega.util.BasicMapper
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ThreadLocalRandom
 
@@ -33,8 +33,10 @@ class UpsertUserPrintHandler(
         val newCard = userPrint.userCard ?: return null
 
         newCard.user = userData
-        newCard.startDate = LocalDateTime.now().format(formatter)
-        newCard.endDate = LocalDateTime.now().plusDays(expirationTime).format(formatter)
+        // The cabinet compares these with its own JST clock.
+        val now = jstNow()
+        newCard.startDate = now.format(formatter)
+        newCard.endDate = now.plusDays(expirationTime).format(formatter)
         newCard.id = db.userCard.findByUserAndCardId(newCard.user, newCard.cardId)?.id ?: 0
         db.userCard.save(newCard)
 

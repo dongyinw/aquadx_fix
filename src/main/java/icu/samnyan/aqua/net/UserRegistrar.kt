@@ -20,6 +20,8 @@ import icu.samnyan.aqua.sega.general.model.Card
 import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.sega.maimai2.Mai2MagicalPass
+import icu.samnyan.aqua.net.games.mai2.circle.Mai2CircleService
+import icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaUserRepo
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserGeneralData
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserItem
@@ -520,6 +522,8 @@ class AccountDeletionService(
     val userRepo: AquaNetUserRepo,
     val cardRepo: CardRepository,
     val mai2: Mai2Repos,
+    val mai2Circles: Mai2CircleService,
+    val mai2FestaUsers: Mai2FestaUserRepo,
     val chu3: Chu3Repos,
     val ongeki: OngekiUserRepos,
     val wacca: WaccaRepos,
@@ -535,6 +539,10 @@ class AccountDeletionService(
         val user = userRepo.findByAuId(auId) ?: (404 - "User not found")
         val ghostCard = user.ghostCard
         val divaScreenshots = deleteDiva(ghostCard)
+
+        // These refer to the player by card id only, so deleting the profile does not remove them.
+        mai2Circles.forgetPlayer(ghostCard.extId)
+        mai2FestaUsers.deleteByAimeExtId(ghostCard.extId)
 
         mai2.userData.findByCard(ghostCard)?.let { mai2.userData.delete(it) }
         chu3.userData.findByCard(ghostCard)?.let { chu3.userData.delete(it) }
