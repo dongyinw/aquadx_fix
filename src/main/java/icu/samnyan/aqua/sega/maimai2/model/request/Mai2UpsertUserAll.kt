@@ -35,6 +35,8 @@ class Mai2UserAll {
     var userFavoritemusicList: List<Mai2UserFavoriteItem>? = null
     var userKaleidxScopeList: List<Mai2UserKaleidx>? = null
     var userIntimateList: List<Mai2UserIntimate>? = null
+    var userWeeklyData: Mai2WeeklyDataUpload? = null
+    var userMissionDataList: List<Mai2MissionUpload>? = null
     var isNewCharacterList: String? = null
     var isNewMapList: String? = null
     var isNewLoginBonusList: String? = null
@@ -85,6 +87,22 @@ class Mai2CircleChallengeUpload {
     var achievement: Int? = null
     var musicId: Int? = null
     var rewardGet: Boolean? = null
+}
+
+class Mai2WeeklyDataUpload {
+    var lastLoginWeek: String = ""
+    var beforeLoginWeek: String = ""
+    var friendBonusFlag: Boolean = false
+}
+
+class Mai2MissionUpload {
+    var type: Int = 0
+    var difficulty: Int = 0
+    var targetGenreId: Int = 0
+    var targetGenreTableId: Int = 0
+    var conditionGenreId: Int = 0
+    var conditionGenreTableId: Int = 0
+    var clearFlag: Boolean = false
 }
 
 class Mai2UserFavoriteItem {

@@ -58,8 +58,8 @@ fun Maimai2ServletController.initApis() {
     "GetUserActivity" {
         db.userAct.findByUser_Card_ExtId(uid).let { act -> mapOf(
             "userActivity" to mapOf(
-                "playList" to act.filter { it.kind == 1 }.take(200),
-                "musicList" to act.filter { it.kind == 2 }.take(200)
+                "playList" to Mai2Activity.recent(act, Mai2Activity.KIND_PLAY),
+                "musicList" to Mai2Activity.recent(act, Mai2Activity.KIND_MUSIC)
             )
         ) }
     }
@@ -494,23 +494,21 @@ fun Maimai2ServletController.initApis() {
         )
     }
 
-    "GetGameWeeklyData" static { mapOf(
-        "gameWeeklyData" to mapOf(
-            "missionCategory" to 0,
-            "updateDate" to "2024-01-01 00:00:00.0",
-            "beforeDate" to "2077-01-01 00:00:00.0"
-        )
-    ) }
+    // Not static: the week changes while the server is running.
+    "GetGameWeeklyData" { mapOf("gameWeeklyData" to Mai2WeeklyMission.gameData()) }
 
-    "GetUserMissionData" { mapOf(
-        "userId" to uid,
-        "userWeeklyData" to mapOf (
-            "lastLoginWeek" to "",
-            "beforeLoginWeek" to "",
-            "friendBonusFlag" to false
-        ),
-        "userMissionDataList" to empty
-    ) }
+    "GetUserMissionData" {
+        val user = db.userData.findByCardExtId(uid)
+        val weekly = user?.let {
+            db.userGeneralData.findByUserAndPropertyKey(it, Mai2WeeklyMission.PROGRESS_STORE_KEY)
+                ?.propertyValue?.jsonMap()
+        } ?: mapOf("lastLoginWeek" to "", "beforeLoginWeek" to "", "friendBonusFlag" to false)
+        val missions = user?.let {
+            db.userGeneralData.findByUserAndPropertyKey(it, Mai2WeeklyMission.MISSION_STORE_KEY)
+                ?.propertyValue?.jsonArray()
+        } ?: emptyList()
+        mapOf("userId" to uid, "userWeeklyData" to weekly, "userMissionDataList" to missions)
+    }
 
     // Added on 1.50
     // This unfortunately cannot be used for custom charts, because sound data is not present.

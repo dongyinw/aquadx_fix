@@ -2,6 +2,7 @@ package icu.samnyan.aqua.sega.maimai2.handler
 
 import tools.jackson.core.JacksonException
 import ext.mapApply
+import ext.toJson
 import ext.minus
 import ext.unique
 import icu.samnyan.aqua.net.Feature
@@ -13,9 +14,11 @@ import icu.samnyan.aqua.net.games.mai2.circle.Mai2CircleService
 import icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService
 import icu.samnyan.aqua.sega.maimai2.Mai2GhostSeeder
 import icu.samnyan.aqua.sega.maimai2.Mai2VsGhost
+import icu.samnyan.aqua.sega.maimai2.Mai2WeeklyMission
 import icu.samnyan.aqua.sega.maimai2.handler.UploadUserPlaylogHandler.Companion.playBacklog
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
 import icu.samnyan.aqua.sega.maimai2.model.request.Mai2UpsertUserAll
+import icu.samnyan.aqua.sega.maimai2.model.request.Mai2UserActivity
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserDetail
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserGeneralData
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserRate
@@ -189,19 +192,19 @@ class UpsertUserAllHandler(
         // Added on SDGA 1.65 / SDGB 1.53
         upsertUserAll.userPlaylogList?.let(repos.userPlaylog::saveAll)
 
-        // 2024/10/31 Found some user data findByUserAndKindAndActivityId is not unique
-        // I think userActivityList is not important, so I will ignore it
+        // The cabinet uploads its complete activity lists, so they replace what is stored.
         try {
-            req.userActivityList?.let { news ->
-                repos.userAct.saveAll(news.flatMap { listOf(it.musicList, it.playList) }.flatten()
-                    .filter { it.kind != 0 && it.activityId != 0 }
-                    .mapApply {
-                        // id = repos.userAct.findByUserAndKindAndActivityId(u, kind, activityId)?.id ?: 0
-                        user = u
-                    }.sortedBy { it.sortNumber })
-            }
+            req.userActivityList?.let { replaceActivity(u, it) }
         } catch (e: Exception) {
             logger.error("Error saving user activity", e)
+        }
+
+        // Weekly missions. An empty list means the cabinet has none, so the stored progress is left alone.
+        val weekly = req.userWeeklyData
+        val missions = req.userMissionDataList
+        if (weekly != null && !missions.isNullOrEmpty()) {
+            saveGeneralData(u, Mai2WeeklyMission.PROGRESS_STORE_KEY, weekly.toJson())
+            saveGeneralData(u, Mai2WeeklyMission.MISSION_STORE_KEY, missions.toJson())
         }
 
         if(req.isNewFavoritemusicList == "0")
@@ -222,6 +225,26 @@ class UpsertUserAllHandler(
         ghostSeeder.refreshPlayer(u.id)
 
         return SUCCESS
+    }
+
+    private fun saveGeneralData(u: Mai2UserDetail, key: String, value: String) {
+        val row = repos.userGeneralData.findByUserAndPropertyKey(u, key)
+            ?: Mai2UserGeneralData().apply { user = u; propertyKey = key }
+        repos.userGeneralData.save(row.apply { propertyValue = value })
+    }
+
+    /** Stores the uploaded lists in place of the old ones, reusing row ids and deleting what is left over. */
+    private fun replaceActivity(u: Mai2UserDetail, uploaded: List<Mai2UserActivity>) {
+        val news = uploaded.flatMap { it.musicList + it.playList }
+            .filter { it.kind != 0 && it.activityId != 0 }
+            .sortedBy { it.sortNumber }
+        if (news.isEmpty()) return
+
+        // A kind that was not uploaded keeps its rows.
+        val kinds = news.map { it.kind }.toSet()
+        val oldIds = repos.userAct.findByUser(u).filter { it.kind in kinds }.map { it.id }
+        repos.userAct.saveAll(news.mapIndexed { i, act -> act.apply { id = oldIds.getOrElse(i) { 0 }; user = u } })
+        oldIds.drop(news.size).chunked(500).forEach(repos.userAct::deleteAllByIdInBatch)
     }
 
     private fun keepCurrentCollectionIfUploadReset(uploaded: Mai2UserDetail, current: Mai2UserDetail) {
