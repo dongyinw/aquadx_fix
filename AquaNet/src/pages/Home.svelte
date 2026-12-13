@@ -136,9 +136,7 @@
           {#if $FEATURE_FLAGS.claim}<a class="tile" href="/claim"><span class="tile-icon tone-gold"><Icon icon="solar:hand-money-bold-duotone" /></span><span class="tile-copy"><strong>创哥理赔</strong><small>服务异常时，自行补传成绩或修改舞里程</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>{/if}
           <a class="tile" href="/circle"><span class="tile-icon tone-pink"><Icon icon="solar:users-group-rounded-bold-duotone" /></span><span class="tile-copy"><strong>圈子</strong><small>加入同好圈子，一起累积点数</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
         {/if}
-        {#if me.isAdmin}
-          <a class="tile" href="/pass"><span class="tile-icon tone-violet"><Icon icon="solar:ticket-bold-duotone" /></span><span class="tile-copy"><strong>Magical Pass</strong><small>开通通行证，下载专属 Pass 图</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
-        {/if}
+        <a class="tile" href="/pass"><span class="tile-icon tone-violet"><Icon icon="solar:ticket-bold-duotone" /></span><span class="tile-copy"><strong>Magical Pass</strong><small>{me.isAdmin ? "开通通行证，下载专属 Pass 图" : "查看通行证状态，下载专属 Pass 图"}</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
       </div>
     </section>
 

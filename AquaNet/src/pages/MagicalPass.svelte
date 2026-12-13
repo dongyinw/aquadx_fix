@@ -45,14 +45,13 @@
   $: currentPass = state?.userPassList?.[0] ?? null
   $: ticketExpiry = state?.userTicketLimitDateList?.find(item => item.itemId === 40001)?.limitDate ?? ""
   $: if (canvas && selectedOption) {
-    void renderPreview(selectedOption, currentPass)
+    void renderPreview(selectedOption, currentPass, !!me?.isAdmin)
   }
 
   onMount(() => {
     USER.ensureLoggedIn()
     USER.me().then(user => {
       me = user
-      if (!user.isAdmin) return
       cards = user.ghostCard ? [{ ...user.ghostCard, isGhost: true }] : user.cards.filter(card => card.isGhost).slice(0, 1)
       selectedCardId = cards[0]?.luid ?? ""
       if (selectedCardId) void loadStatus(selectedCardId)
@@ -170,7 +169,7 @@
     return gradient
   }
 
-  async function renderPreview(option: PassOption, pass: MagicalPassEntry | null) {
+  async function renderPreview(option: PassOption, pass: MagicalPassEntry | null, canIssue: boolean) {
     const currentRender = ++renderId
     try {
       const [background, logo, character] = await Promise.all([
@@ -282,8 +281,8 @@
       // Validity
       ctx.fillStyle = "#5c6d72"
       ctx.font = font(600, 21)
-      const start = pass ? formatDate(pass.startDate).slice(0, 16) : "购买后生效"
-      const end = pass ? formatDate(pass.endDate).slice(0, 16) : "购买后计算"
+      const start = pass ? formatDate(pass.startDate).slice(0, 16) : canIssue ? "购买后生效" : "未开通"
+      const end = pass ? formatDate(pass.endDate).slice(0, 16) : canIssue ? "购买后计算" : "未开通"
       ctx.fillText(`有效期  ${start}  →  ${end}`, px + 32, py + 112)
 
       // Feature grid (2 x 2)
@@ -345,15 +344,10 @@
 </script>
 
 <main class="page pass-page">
-  <PageHeader eyebrow="maimai DX" title="Magical Pass" description="选择 Pass 样式并发放到账户卡，随后可下载对应的 Pass 合成素材。">
-    {#if me?.isAdmin}<span class="badge warning"><Icon icon="solar:ticket-bold-duotone" />票券 40001 · {state?.ticket?.stock ?? 0} 张</span>{/if}
+  <PageHeader eyebrow="maimai DX" title="Magical Pass" description={me?.isAdmin ? "选择 Pass 样式并发放到账户卡，随后可下载对应的 Pass 合成素材。" : "查看账户卡的 Pass 状态，选择样式即可下载对应的 Pass 合成素材。"}>
+    {#if me}<span class="badge warning"><Icon icon="solar:ticket-bold-duotone" />票券 40001 · {state?.ticket?.stock ?? 0} 张</span>{/if}
   </PageHeader>
 
-  {#if me && !me.isAdmin}
-    <EmptyState icon="solar:lock-keyhole-minimalistic-bold-duotone" title="当前账号没有管理员权限" description="Magical Pass 发放仅限管理员使用。">
-      <a class="btn" href="/home">返回首页</a>
-    </EmptyState>
-  {:else}
   {#if error}
     <div class="alert alert-danger" role="alert"><Icon icon="solar:danger-triangle-bold-duotone" /><p>{error}</p></div>
   {/if}
@@ -362,7 +356,7 @@
   {/if}
 
   {#if !loading && cards.length === 0}
-    <EmptyState icon="solar:card-search-bold-duotone" title="还没有可用卡片" description="请先绑定一张卡片，再购买 Magical Pass。">
+    <EmptyState icon="solar:card-search-bold-duotone" title="还没有可用卡片" description="请先绑定一张卡片，再使用 Magical Pass。">
       <a class="btn btn-primary" href="/cards">前往卡片管理<Icon icon="line-md:chevron-small-right" /></a>
     </EmptyState>
   {:else}
@@ -383,7 +377,7 @@
 
       <aside class="side">
         <section class="card">
-          <div class="card-header"><div><h3>发放到</h3></div><a class="btn btn-ghost btn-sm" href="/cards"><Icon icon="solar:settings-bold-duotone" />管理卡片</a></div>
+          <div class="card-header"><div><h3>{me?.isAdmin ? "发放到" : "我的 Pass 状态"}</h3></div><a class="btn btn-ghost btn-sm" href="/cards"><Icon icon="solar:settings-bold-duotone" />管理卡片</a></div>
           <div class="card-list" role="radiogroup" aria-label="选择卡片">
             {#each cards as card}
               <button class="choice" class:selected={selectedCardId === card.luid} type="button" role="radio" aria-checked={selectedCardId === card.luid} on:click={() => loadStatus(card.luid)}>
@@ -413,19 +407,21 @@
           </div>
         </section>
 
-        <section class="card buy">
-          {#if state && !state.hasProfile}
-            <div class="alert"><Icon icon="solar:info-circle-bold-duotone" /><p>该卡片还没有舞萌 DX 用户资料，暂时无法购买 Magical Pass。</p></div>
-          {/if}
-          <button class="btn-primary btn-lg btn-block" type="button" on:click={purchase} disabled={loading || purchasing || !state?.hasProfile}>
-            {#if purchasing}<Spinner />{:else}<Icon icon="solar:cart-large-2-bold-duotone" />{/if}
-            {purchasing ? "正在发放…" : `发放${selectedOption.title}`}
-          </button>
-          <p class="subtle note">每次发放 Pass 会同步增加 5 张 40001 票券，票券有效期与本次 Pass 相同。</p>
-        </section>
+        {#if state && !state.hasProfile}
+          <div class="alert"><Icon icon="solar:info-circle-bold-duotone" /><p>该卡片还没有舞萌 DX 用户资料，游玩一次后即可使用 Magical Pass。</p></div>
+        {/if}
+
+        {#if me?.isAdmin}
+          <section class="card buy">
+            <button class="btn-primary btn-lg btn-block" type="button" on:click={purchase} disabled={loading || purchasing || !state?.hasProfile}>
+              {#if purchasing}<Spinner />{:else}<Icon icon="solar:cart-large-2-bold-duotone" />{/if}
+              {purchasing ? "正在发放…" : `发放${selectedOption.title}`}
+            </button>
+            <p class="subtle note">每次发放 Pass 会同步增加 5 张 40001 票券，票券有效期与本次 Pass 相同。</p>
+          </section>
+        {/if}
       </aside>
     </div>
-  {/if}
   {/if}
 </main>
 

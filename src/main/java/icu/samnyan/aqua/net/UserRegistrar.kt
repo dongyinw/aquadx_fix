@@ -295,7 +295,6 @@ class UserRegistrar(
     @API("/mai2-pass/status")
     @Doc("Get Magical Pass and ticket state for one of the current user's cards.", "Magical Pass state")
     fun magicalPassStatus(@RP token: Str, @RP cardId: Str) = jwt.auth(token) { u ->
-        requirePassAdmin(u)
         passState(findOwnedCard(u, cardId))
     }
 
