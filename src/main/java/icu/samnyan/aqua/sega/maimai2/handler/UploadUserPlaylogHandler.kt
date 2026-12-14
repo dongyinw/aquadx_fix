@@ -5,6 +5,7 @@ import ext.long
 import ext.millis
 import ext.parsing
 import icu.samnyan.aqua.sega.allnet.TokenChecker
+import icu.samnyan.aqua.sega.allnet.UserKeychipRepo
 import icu.samnyan.aqua.sega.general.BaseHandler
 import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.sega.maimai2.model.Mai2UserDataRepo
@@ -24,7 +25,8 @@ class UploadUserPlaylogHandler(
     private val userDataRepository: Mai2UserDataRepo,
     private val playlogRepo: Mai2UserPlaylogRepo,
     private val mapper: BasicMapper,
-    private val cardService: CardService
+    private val cardService: CardService,
+    private val keychipRepo: UserKeychipRepo,
 ) : BaseHandler {
     data class BacklogEntry(val time: Long, val playlog: Mai2UserPlaylog)
     companion object {
@@ -51,6 +53,12 @@ class UploadUserPlaylogHandler(
                 "game_id" to gameId, "version" to version
             ).increment()
         }
+
+        // The keychip's shop name wins over what the cabinet sent, which is empty or stale until it restarts.
+        TokenChecker.getCurrentSession()?.keychipId
+            ?.let { keychipRepo.findByKeychipId(it)?.placeName }
+            ?.takeIf { it.isNotBlank() }
+            ?.let { playlog.placeName = it }
 
         // Check duplicate
         val isDup = playlogRepo.findByUser_Card_ExtIdAndMusicIdAndUserPlayDate(

@@ -24,6 +24,10 @@ class UserKeychip(
 
     @Column(nullable = false)
     var enabled: Boolean = true,
+
+    /** Shop name of the cabinet with this keychip; empty when not set. */
+    @Column(nullable = false, length = 64)
+    var placeName: String = "",
 )
 
 @Repository

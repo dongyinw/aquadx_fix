@@ -380,6 +380,16 @@
     }
   }
 
+  async function savePlace(keychipId: string, placeName: string) {
+    try {
+      await ADMIN.setKeychipPlace(keychipId, placeName)
+      if (selectedUser) await openUser(selectedUser)
+      notice = placeName.trim() ? "店名已保存，机台重启后显示" : "店名已清除"
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   async function addKeychip() {
     if (!userDetail || !newKeychip.trim()) return
     try {
@@ -748,6 +758,10 @@
               {#each userDetail.keychips as keychip (keychip.id)}
                 <div class="setting-row">
                   <code class="mono">{keychip.keychipId}</code>
+                  <form class="row place" on:submit|preventDefault={e => savePlace(keychip.keychipId, String(new FormData(e.currentTarget).get("place") ?? ""))}>
+                    <input name="place" maxlength="32" value={keychip.placeName} placeholder="店铺名称（选填）" aria-label="keychip {keychip.keychipId} 的店铺名称" />
+                    <button class="btn btn-sm" type="submit">保存店名</button>
+                  </form>
                   <div class="row">
                     <label class="row switch-label"><span class="subtle">允许连接</span><input type="checkbox" class="switch" checked={keychip.enabled} on:change={(e) => toggleKeychip(keychip.keychipId, e)} /></label>
                     <button class="btn-ghost btn-icon btn-sm delete" type="button" title="删除 keychip" aria-label="删除 keychip {keychip.keychipId}" on:click={() => deleteKeychip(keychip.keychipId)}><Icon icon="solar:trash-bin-trash-bold-duotone" /></button>
@@ -1172,6 +1186,17 @@
 
   .keychips
     margin-top: 12px
+
+    .setting-row
+      flex-wrap: wrap
+
+    .place
+      flex: 1
+      min-width: 220px
+
+      input
+        flex: 1
+        min-width: 0
 
     code
       font-size: 0.9rem

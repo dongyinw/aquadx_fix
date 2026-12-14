@@ -104,6 +104,7 @@ class AllNet(
         logger.info("AllNet /PowerOn : $reqMap")
 
         var session: String? = null
+        var placeName = ""
 
         val gameId = reqMap["game_id"] ?: return "".also { logger.warn("> Rejected: No game_id provided") }
         val ver = reqMap["ver"] ?: "1.0"
@@ -117,6 +118,7 @@ class AllNet(
             val keychip = findKeychipByIncomingSerial(serial)?.takeIf { it.enabled }
             if (keychip != null) {
                 val u = keychip.user
+                placeName = keychip.placeName
                 // Create a new session for the user
                 logger.info("> Keychip authenticated: ${u.auId} ${u.computedName}")
                 // If the user defined its own region apply it
@@ -144,6 +146,8 @@ class AllNet(
             "host" to props.host.ifBlank { here },
             "region0" to region
         )
+        // The shop the cabinet stands in, as set for its keychip in the admin console.
+        if (placeName.isNotBlank()) resp += mapOf("name" to placeName, "nickname" to placeName)
 
         // Different responses for different versions
         if (formatVer.startsWith("2")) {

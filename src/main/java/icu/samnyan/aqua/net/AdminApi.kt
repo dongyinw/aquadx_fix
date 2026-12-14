@@ -413,7 +413,7 @@ class AdminApi(
             "card" to cardSummary(card),
             "user" to owner?.let(::userSummary),
             "keychips" to (owner?.keychips?.map {
-                mapOf<String, Any?>("id" to it.id, "keychipId" to it.keychipId, "enabled" to it.enabled)
+                mapOf<String, Any?>("id" to it.id, "keychipId" to it.keychipId, "enabled" to it.enabled, "placeName" to it.placeName)
             } ?: emptyList<Map<String, Any?>>()),
             "mai2" to profile?.let(::mai2Payload),
             "chu3" to chu3.userData.findByCard_ExtId(card.extId)?.let(::gamePayload),
@@ -453,7 +453,7 @@ class AdminApi(
             ),
             "cards" to cards.map { cardSummary(it) },
             "keychips" to u.keychips.map {
-                mapOf("id" to it.id, "keychipId" to it.keychipId, "enabled" to it.enabled)
+                mapOf("id" to it.id, "keychipId" to it.keychipId, "enabled" to it.enabled, "placeName" to it.placeName)
             },
             "mai2" to mai2User?.let(::mai2Payload),
             "chu3" to chu3User?.let(::gamePayload),
@@ -714,6 +714,22 @@ class AdminApi(
         if (!enabled) keychipSessionRepo.deleteAllByKeychipId(keychip.keychipId)
         log.info("Admin {} set keychip {} enabled={}", actor.auId, keychip.keychipId, enabled)
         return mapOf("success" to true, "enabled" to enabled)
+    }
+
+    @Transactional
+    @API("/user/keychip-place")
+    fun keychipPlace(@RP token: Str, @RP keychipId: Str, @RP(required = false) placeName: Str?): Map<String, Any> {
+        val actor = admin(token)
+        val keychip = userKeychipRepo.findByKeychipId(normalizeKeychip(keychipId))
+            ?: (404 - "Keychip not found")
+        val name = placeName?.trim() ?: ""
+        if (name.length > 32) 400 - "店名最多 32 个字"
+        // These would break the key=value reply the cabinet reads at power on.
+        if (name.any { it == '&' || it == '=' || it.isISOControl() }) 400 - "店名不能包含 & = 或换行"
+        keychip.placeName = name
+        userKeychipRepo.save(keychip)
+        log.info("Admin {} set keychip {} placeName={}", actor.auId, keychip.keychipId, name)
+        return mapOf("success" to true, "placeName" to name)
     }
 
     @Transactional

@@ -101,6 +101,7 @@ export interface AdminKeychip {
   id: number
   keychipId: string
   enabled: boolean
+  placeName: string
 }
 
 export interface AdminUserDetail {

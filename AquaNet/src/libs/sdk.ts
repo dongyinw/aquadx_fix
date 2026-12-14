@@ -279,6 +279,8 @@ export const ADMIN = {
     post('/api/v2/admin/user/item-grant', { auId, game, itemKind, itemId, amount }),
   grantCardItem: (cardId: number, game: string, itemKind: number, itemId: number, amount: number) =>
     post('/api/v2/admin/card/item-grant', { cardId, game, itemKind, itemId, amount }),
+  setKeychipPlace: (keychipId: string, placeName: string): Promise<{ success: boolean, placeName: string }> =>
+    post('/api/v2/admin/user/keychip-place', { keychipId, placeName }),
   setKeychip: (keychipId: string, enabled: boolean) =>
     post('/api/v2/admin/user/keychip-set', { keychipId, enabled }),
   addKeychip: (auId: number, keychipId: string) =>

@@ -77,7 +77,8 @@ class Mai2RoutingTest : StringSpec({
     "a hundred players finishing at once do not disturb the waiting plays" {
         val handler = UploadUserPlaylogHandler(db.mai2.userData, mock(icu.samnyan.aqua.sega.maimai2.model.Mai2UserPlaylogRepo::class.java).also {
             `when`(it.findByUser_Card_ExtIdAndMusicIdAndUserPlayDate(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyString() ?: "")).thenReturn(mutableListOf())
-        }, BasicMapper(), mock(icu.samnyan.aqua.sega.general.service.CardService::class.java))
+        }, BasicMapper(), mock(icu.samnyan.aqua.sega.general.service.CardService::class.java),
+            mock(icu.samnyan.aqua.sega.allnet.UserKeychipRepo::class.java))
         val backlog = UploadUserPlaylogHandler.playBacklog
         fun play(uid: Long, music: Int) = handler.handle(mapOf("userId" to uid, "userPlaylog" to mapOf("musicId" to music, "userPlayDate" to "d$music")))
         (1L..100L).toList().parallelStream().forEach { id -> (1..4).forEach { play(5000 + id, it) }; handler.cleanBacklog() }
