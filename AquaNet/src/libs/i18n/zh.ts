@@ -125,6 +125,7 @@ const zhGeneral: typeof EN_REF_GENERAL = {
   'navigation.friends': '好友',
   'navigation.circle': '圈子',
   'navigation.pass': '通行证',
+  'navigation.annual': '年度报告',
   'navigation.photos': '照片',
   'navigation.claim': '创哥理赔',
   'navigation.admin': '管理',

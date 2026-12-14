@@ -7,6 +7,7 @@
   import { t } from "../libs/i18n";
   import ImportDataAction from "./Home/ImportDataAction.svelte";
   import { FEATURE_FLAGS } from "../libs/features";
+  import { ANNUAL_STATUS } from "../libs/annual";
   import DashboardTabs from "../components/DashboardTabs.svelte";
   import Spinner from "../components/ui/Spinner.svelte";
   import { pfp } from "../libs/ui";
@@ -125,6 +126,9 @@
     <section class="section">
       <div class="section-header"><div><h2>快捷入口</h2><p>常用功能，一步直达</p></div></div>
       <div class="tile-grid">
+        {#if $ANNUAL_STATUS.open && gameProfiles?.mai2}
+          <a class="tile" href="/annual"><span class="tile-icon tone-pink"><Icon icon="solar:calendar-mark-bold-duotone" /></span><span class="tile-copy"><strong>{$ANNUAL_STATUS.year} 年度报告</strong><small>回顾你这一年的舞萌故事，生成专属长图</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
+        {/if}
         <a class="tile" href={`/u/${me.username}`}><span class="tile-icon tone-teal"><Icon icon="solar:user-circle-bold-duotone" /></span><span class="tile-copy"><strong>我的档案</strong><small>{gameProfiles ? (playedGames.length ? `${playedGames.map(game => gameLabels[game]).join("、")} · Rating 趋势与 B50` : "刷卡游玩一次后即可生成档案") : "正在读取游戏档案…"}</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
         <a class="tile" href="/cards"><span class="tile-icon tone-pink"><Icon icon="solar:card-bold-duotone" /></span><span class="tile-copy"><strong>卡片管理</strong><small>绑定 Access Code 或 FeliCa 卡号</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
         {#if me.canModifyKeychips}

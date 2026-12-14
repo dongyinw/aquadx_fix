@@ -10,12 +10,14 @@ export interface NavItem {
   match: string[]
 }
 
-export function primaryNav(me: MikuNetUser | undefined, playedMai: boolean, recentGame: string, hasTournament = false, claimEnabled = true): NavItem[] {
+export function primaryNav(me: MikuNetUser | undefined, playedMai: boolean, recentGame: string, hasTournament = false, claimEnabled = true, annualOpen = false): NavItem[] {
   const items: (NavItem | false)[] = [
     { href: "/home", label: t("navigation.home"), icon: "solar:home-2-bold-duotone", match: ["/home", "/cards", "/setup"] },
     { href: `/ranking/${recentGame}`, label: t("navigation.rankings"), icon: "solar:ranking-bold-duotone", match: ["/ranking"] },
     // Only shown while a tournament is running; it disappears once every tournament has ended.
     hasTournament && { href: "/tournament", label: t("navigation.tournament"), icon: "solar:cup-star-bold-duotone", match: ["/tournament"] },
+    // Only shown while the activity set in the admin console is open.
+    !!me && annualOpen && { href: "/annual", label: t("navigation.annual"), icon: "solar:calendar-mark-bold-duotone", match: ["/annual"] },
     playedMai && { href: "/friends", label: t("navigation.friends"), icon: "solar:users-group-two-rounded-bold-duotone", match: ["/friends"] },
     playedMai && { href: "/circle", label: t("navigation.circle"), icon: "solar:users-group-rounded-bold-duotone", match: ["/circle"] },
     // Everyone can view their pass; only admins get the issue button on the page.

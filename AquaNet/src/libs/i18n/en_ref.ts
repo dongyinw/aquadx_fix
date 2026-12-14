@@ -112,6 +112,7 @@ export const EN_REF_GENERAL = {
   'navigation.friends': 'Friends',
   'navigation.circle': 'Circle',
   'navigation.pass': 'Magical Pass',
+  'navigation.annual': 'Annual Report',
   'navigation.photos': 'Photos',
   'navigation.claim': 'Claims',
   'navigation.admin': 'Admin',

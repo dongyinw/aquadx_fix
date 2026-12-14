@@ -18,6 +18,8 @@
   import PageNotFound from "./pages/PageNotFound.svelte";
   import Admin from "./pages/Admin.svelte";
   import MagicalPass from "./pages/MagicalPass.svelte";
+  import Annual from "./pages/Annual.svelte";
+  import { ANNUAL_STATUS } from "./libs/annual";
   import Claim from "./pages/Claim.svelte";
   import Circle from "./pages/Circle.svelte";
   import Social from "./pages/Social.svelte";
@@ -86,6 +88,7 @@
     ["/friends", () => t("navigation.friends")],
     ["/circle", () => t("navigation.circle")],
     ["/pass", () => t("navigation.pass")],
+    ["/annual", () => t("navigation.annual")],
     ["/claim", () => t("navigation.claim")],
     ["/pictures", () => t("navigation.photos")],
     ["/settings", () => t("navigation.settings")],
@@ -105,7 +108,7 @@
 
   $: path = $currentLocation.split("?")[0]
   $: authPage = path === "/" || path === "/verify" || path === "/reset-password"
-  $: navItems = primaryNav(me, playedMai, recentGame, hasTournament, $FEATURE_FLAGS.claim)
+  $: navItems = primaryNav(me, playedMai, recentGame, hasTournament, $FEATURE_FLAGS.claim, $ANNUAL_STATUS.open)
   $: showTabBar = loggedIn && !authPage
 </script>
 
@@ -127,6 +130,7 @@
         <Route path="/setup" component={SetupInstructions} />
         <Route path="/pass" component={MagicalPass} />
         <Route path="/claim" component={Claim} />
+        <Route path="/annual" component={Annual} />
         <Route path="/circle" component={Circle} />
         <Route path="/friends" component={Social} />
         <Route path="/ranking" component={Ranking} />

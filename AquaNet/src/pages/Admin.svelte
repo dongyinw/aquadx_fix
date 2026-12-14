@@ -11,6 +11,7 @@
   import GhostPoolAdmin from "../components/admin/GhostPoolAdmin.svelte"
   import FeatureSwitchAdmin from "../components/admin/FeatureSwitchAdmin.svelte"
   import FestaAdmin from "../components/admin/FestaAdmin.svelte"
+  import AnnualAdmin from "../components/admin/AnnualAdmin.svelte"
   import NameReviewAdmin from "../components/admin/NameReviewAdmin.svelte"
   import Icon from "../components/ui/Icon.svelte"
   import PageHeader from "../components/ui/PageHeader.svelte"
@@ -32,9 +33,9 @@
   } from "../libs/generalTypes"
 
   type View = "users" | "cards"
-  type Section = "overview" | "tournaments" | "events" | "announcements" | "circles" | "festa" | "claims" | "bind" | "ghosts" | "switches" | "nameReview" | View
+  type Section = "overview" | "tournaments" | "events" | "announcements" | "circles" | "festa" | "claims" | "bind" | "ghosts" | "switches" | "nameReview" | "annual" | View
   // Sections that manage their own data and have no user / card list to refresh.
-  const selfManaged: Section[] = ["overview", "tournaments", "events", "announcements", "circles", "festa", "claims", "bind", "ghosts", "switches", "nameReview"]
+  const selfManaged: Section[] = ["overview", "tournaments", "events", "announcements", "circles", "festa", "claims", "bind", "ghosts", "switches", "nameReview", "annual"]
   type ManagedGame = "mai2" | "chu3" | "ongeki"
 
   USER.ensureLoggedIn()
@@ -469,6 +470,7 @@
     { id: "ghosts", label: "友人对战", icon: "solar:ghost-bold-duotone" },
     { id: "claims", label: "理赔记录", icon: "solar:hand-money-bold-duotone" },
     { id: "nameReview", label: "名称审核", icon: "solar:user-check-rounded-bold-duotone" },
+    { id: "annual", label: "年度报告", icon: "solar:calendar-mark-bold-duotone" },
     { id: "switches", label: "功能开关", icon: "solar:tuning-2-bold-duotone" },
   ]
 </script>
@@ -510,6 +512,8 @@
     <AnnouncementAdmin />
     {:else if section === "circles"}
     <CircleAdmin />
+    {:else if section === "annual"}
+    <AnnualAdmin />
     {:else if section === "festa"}
     <FestaAdmin />
     {:else if section === "claims"}

@@ -551,3 +551,44 @@ export const FEDY = {
 
 // @ts-ignore
 window.sdk = { USER, USERBOX, CARD, GAME, DATA, SETTING, TRANSFER, FEDY }
+
+// Annual report (maimai DX)
+export interface AnnualStatus { open: boolean; year: number; startDate: string; endDate: string }
+export interface AnnualPlay { date: string; time: string; musicId: number; level: number; achievement: number }
+export interface AnnualChart { musicId: number; level: number; plays: number; best: number; combo: number; sync: number; first: string }
+export interface AnnualMonth { month: number; plays: number; topMusicId: number | null; topLevel: number; topPlays: number; topBest: number }
+export interface AnnualNamed { name: string; plays: number }
+export interface AnnualStats {
+  plays: number; credits: number; days: number; songs: number; longestStreak: number; notes: number; newRecords: number
+  ratingStart: number; ratingEnd: number
+  grades: Record<"sssPlus" | "sss" | "apPlus" | "ap" | "fcPlus" | "fc", number>
+  months: AnnualMonth[]; hours: number[]
+  firstPlay: AnnualPlay | null; busiestDay: { date: string, plays: number } | null
+  earliest: AnnualPlay | null; latest: AnnualPlay | null
+  charts: AnnualChart[]; shops: AnnualNamed[]; partners: AnnualNamed[]
+}
+export interface AnnualReport {
+  year: number
+  player: { name: string, rating: number, highestRating: number }
+  stats: AnnualStats
+  best35: string[]; best15: string[]
+  message: string; shareCode?: string | null
+}
+export interface AnnualConfig { enabled: boolean; year: number; startDate: string; endDate: string }
+export interface AnnualViews {
+  year: number; viewers: number; views: number; newToday: number; shared: number; shareViews: number
+  daily: { date: string, viewers: number }[]
+  recent: { auId: number, username: string, viewCount: number, shareViewCount: number, firstViewedAt: string | null, lastViewedAt: string | null }[]
+}
+
+export const ANNUAL = {
+  status: (): Promise<AnnualStatus> => post('/api/v2/game/mai2/annual/status'),
+  report: (): Promise<AnnualReport> => post('/api/v2/game/mai2/annual/report'),
+  shared: (code: string): Promise<AnnualReport> => post('/api/v2/game/mai2/annual/shared', { code }),
+  message: (message: string): Promise<{ message: string }> => post('/api/v2/game/mai2/annual/message', { message }),
+  share: (): Promise<{ shareCode: string }> => post('/api/v2/game/mai2/annual/share'),
+  unshare: () => post('/api/v2/game/mai2/annual/unshare'),
+  adminConfig: (): Promise<AnnualConfig> => post('/api/v2/admin/mai2-annual/config'),
+  adminSave: (c: AnnualConfig): Promise<AnnualConfig> => post('/api/v2/admin/mai2-annual/save', { ...c }),
+  adminViews: (year: number): Promise<AnnualViews> => post('/api/v2/admin/mai2-annual/views', { year }),
+}
