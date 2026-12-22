@@ -346,9 +346,8 @@ class UserRegistrar(
         val endDate = period.endDate
         val userPass = pass + mapOf("startDate" to startDate, "endDate" to endDate)
         val userPassList = listOf(userPass)
-        val ticketLimitDateList = listOf(
-            mapOf("itemId" to 40001, "limitDate" to endDate, "lastUsedDate" to "")
-        )
+        val ticketLimitDateList = Mai2MagicalPass.ticketLimits(
+            mai2.userGeneralData.findByUserAndPropertyKey(gameUser, MAGICAL_PASS_TICKET_STORE_KEY)?.propertyValue, endDate)
 
         val passData = mai2.userGeneralData.findByUserAndPropertyKey(gameUser, MAGICAL_PASS_STORE_KEY)
             ?: Mai2UserGeneralData().apply {

@@ -14,6 +14,7 @@ import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.net.games.mai2.circle.Mai2CircleService
 import icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService
 import icu.samnyan.aqua.sega.maimai2.Mai2GhostSeeder
+import icu.samnyan.aqua.sega.maimai2.Mai2MagicalPass
 import icu.samnyan.aqua.sega.maimai2.Mai2VsGhost
 import icu.samnyan.aqua.sega.maimai2.Mai2WeeklyMission
 import icu.samnyan.aqua.sega.maimai2.handler.UploadUserPlaylogHandler.BacklogEntry
@@ -204,6 +205,13 @@ class UpsertUserAllHandler(
         if (weekly != null && !missions.isNullOrEmpty()) {
             properties[Mai2WeeklyMission.PROGRESS_STORE_KEY] = weekly.toJson()
             properties[Mai2WeeklyMission.MISSION_STORE_KEY] = missions.toJson()
+        }
+
+        // One ticket of the Magical Pass can be used a day; the cabinet checks that with the date of the last use.
+        req.userTicketLimitDateList?.takeIf { it.isNotEmpty() }?.let { uploaded ->
+            repos.userGeneralData.findByUserAndPropertyKey(u, Mai2MagicalPass.TICKET_STORE_KEY)?.propertyValue?.let {
+                properties[Mai2MagicalPass.TICKET_STORE_KEY] = Mai2MagicalPass.withUses(it, uploaded)
+            }
         }
 
         if(req.isNewFavoritemusicList == "0")

@@ -82,7 +82,7 @@ class Mai2PassMode(private val db: Mai2Repos, private val players: PlayerTx) {
 
         val period = Mai2MagicalPass.newPeriod()
         val bought = listOf(pass + mapOf("startDate" to period.startDate, "endDate" to period.endDate))
-        val limit = listOf(mapOf("itemId" to Mai2MagicalPass.TICKET_ITEM_ID, "limitDate" to period.endDate, "lastUsedDate" to ""))
+        val limit = Mai2MagicalPass.ticketLimits(stored(user, Mai2MagicalPass.TICKET_STORE_KEY), period.endDate)
         visit.apply {
             state = State.BOUGHT
             passBefore = stored(user, Mai2MagicalPass.STORE_KEY)

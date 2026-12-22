@@ -37,6 +37,7 @@ class Mai2UserAll {
     var userIntimateList: List<Mai2UserIntimate>? = null
     var userWeeklyData: Mai2WeeklyDataUpload? = null
     var userMissionDataList: List<Mai2MissionUpload>? = null
+    var userTicketLimitDateList: List<Mai2TicketLimitUpload>? = null
     var isNewCharacterList: String? = null
     var isNewMapList: String? = null
     var isNewLoginBonusList: String? = null
@@ -103,6 +104,13 @@ class Mai2MissionUpload {
     var conditionGenreId: Int = 0
     var conditionGenreTableId: Int = 0
     var clearFlag: Boolean = false
+}
+
+/** The tickets of the Magical Pass. The cabinet sends this list with every save. */
+class Mai2TicketLimitUpload {
+    var itemId: Int = 0
+    var limitDate: String? = null
+    var lastUsedDate: String? = null
 }
 
 class Mai2UserFavoriteItem {

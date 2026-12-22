@@ -1,6 +1,9 @@
 package icu.samnyan.aqua.sega.maimai2
 
+import ext.jsonArray
 import ext.jstNow
+import ext.toJson
+import icu.samnyan.aqua.sega.maimai2.model.request.Mai2TicketLimitUpload
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -35,6 +38,22 @@ object Mai2MagicalPass {
     fun gameDayStart(now: LocalDateTime): LocalDateTime {
         val today = now.toLocalDate().atTime(GAME_DAY_START)
         return if (now.isBefore(today)) today.minusDays(1) else today
+    }
+
+    /**
+     * Until when the tickets of a new pass can be used. The game allows one of them a day, so the day of the last
+     * use in the [stored] list stays: another pass does not allow another one today.
+     */
+    fun ticketLimits(stored: String?, endDate: String): List<Map<String, Any?>> = listOf(mapOf(
+        "itemId" to TICKET_ITEM_ID,
+        "limitDate" to endDate,
+        "lastUsedDate" to (stored.orEmpty().jsonArray().firstOrNull { it["itemId"] == TICKET_ITEM_ID }?.get("lastUsedDate") ?: ""),
+    ))
+
+    /** The [stored] list with the days of use the cabinet reports. How long the tickets are valid only the server decides. */
+    fun withUses(stored: String, uploaded: List<Mai2TicketLimitUpload>): String {
+        val uses = uploaded.filter { !it.lastUsedDate.isNullOrBlank() }.associate { it.itemId to it.lastUsedDate }
+        return stored.jsonArray().map { row -> uses[row["itemId"]]?.let { row + ("lastUsedDate" to it) } ?: row }.toJson()
     }
 
     fun newPeriod(now: LocalDateTime = jstNow()) = Period(gameDayStart(now), now.plusDays(VALID_DAYS))

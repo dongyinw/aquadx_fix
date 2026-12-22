@@ -1,5 +1,6 @@
 package test
 
+import ext.jsonArray
 import icu.samnyan.aqua.net.components.JWT
 import icu.samnyan.aqua.net.db.AquaUserServices
 import icu.samnyan.aqua.net.games.GenericMusicMeta
@@ -12,6 +13,8 @@ import icu.samnyan.aqua.net.utils.ApiException
 import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.sega.maimai2.Mai2ClaimService
 import icu.samnyan.aqua.sega.maimai2.Mai2GhostSeeder
+import icu.samnyan.aqua.sega.maimai2.Mai2MagicalPass
+import icu.samnyan.aqua.sega.maimai2.Mai2PassMode
 import icu.samnyan.aqua.sega.maimai2.handler.UploadUserPlaylogHandler
 import icu.samnyan.aqua.sega.maimai2.handler.UpsertUserAllHandler
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserDetail
@@ -58,6 +61,34 @@ class Mai2SaveTest : StringSpec({
         db.mai2.userData.findByCardExtId(306)!!.banState shouldBe 2
         saver(db).save(306, mapOf("userData" to listOf(mapOf("userName" to "TEST", "banState" to 0))))
         db.mai2.userData.findByCardExtId(306)!!.banState shouldBe 2
+    }
+
+    "the day a pass ticket was used is kept, also when another pass is bought" {
+        val used = "2026-12-22 12:00:00.0"
+        fun limits() = db.mai2.userGeneralData.findByUser_Card_ExtIdAndPropertyKey(307, Mai2MagicalPass.TICKET_STORE_KEY)?.propertyValue?.jsonArray()
+        fun save(date: String?, item: Int = 40001) = saver(db).save(307, mapOf("userTicketLimitDateList" to
+            listOf(mapOf("itemId" to item, "limitDate" to "2099-01-01 00:00:00.0", "lastUsedDate" to date))))
+        db.player(307)
+        // Somebody without a pass does not get one this way.
+        save(used)
+        limits() shouldBe null
+
+        val shop = Mai2PassMode(db.mai2, db.players)
+        val visit = mapOf("clientId" to "A", "loginDateTime" to 1L)
+        fun buy() {
+            shop.enter(307, visit)
+            shop.buy(307, visit + ("userPassList" to listOf(mapOf("passTypeId" to 2, "passPackId" to 7001, "passCharaId" to 700107))))
+        }
+        buy()
+        val end = limits()!!.single()["limitDate"]
+        limits()!!.single()["lastUsedDate"] shouldBe ""
+        save(used)
+        limits()!!.single() shouldBe mapOf("itemId" to 40001, "limitDate" to end, "lastUsedDate" to used)
+        // Nothing reported, or another ticket: nothing changes.
+        save(""); save(null); save("2027-01-01 00:00:00.0", item = 5); saver(db).save(307, emptyMap())
+        limits()!!.single()["lastUsedDate"] shouldBe used
+        buy()
+        limits()!!.single()["lastUsedDate"] shouldBe used
     }
 
     "a play is stored once, however often and by which way it arrives" {
