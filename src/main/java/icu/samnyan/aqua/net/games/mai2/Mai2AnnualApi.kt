@@ -32,6 +32,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.ResolverStyle
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 
 /** One account's use of the annual report of one year. */
 @Entity
@@ -93,6 +94,8 @@ class Mai2AnnualService(
 ) {
     companion object {
         private const val KEY = "mai2_annual_config"
+        private const val CACHE_MILLIS = 5 * 60_000L
+        private const val CACHE_MAX = 200
         private val DATE_REGEX = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$""")
         private val log = LoggerFactory.getLogger(Mai2AnnualService::class.java)
         private val DATE_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss").withResolverStyle(ResolverStyle.STRICT)
@@ -144,7 +147,23 @@ class Mai2AnnualService(
         reports.findByAuIdAndYear(auId, year) ?: throw e
     }
 
+    private data class CacheKey(val auId: Long, val config: Mai2AnnualConfig)
+    private val cache = ConcurrentHashMap<CacheKey, Pair<Long, Map<String, Any?>>>()
+
+    /** Reading a year of plays is expensive and a shared link is open to anyone, so a report is kept for a few minutes. */
     private fun build(user: AquaNetUser, config: Mai2AnnualConfig, shared: Boolean): Map<String, Any?> {
+        val now = System.currentTimeMillis()
+        val key = CacheKey(user.auId, config)
+        val body = cache[key]?.takeIf { now - it.first < CACHE_MILLIS }?.second ?: compute(user, config).also {
+            cache.values.removeIf { old -> now - old.first >= CACHE_MILLIS }
+            if (cache.size >= CACHE_MAX) cache.clear()
+            cache[key] = now to it
+        }
+        if (!shared) return body
+        return body + ("stats" to (body["stats"] as Mai2AnnualStats.Stats).copy(shops = emptyList(), partners = emptyList()))
+    }
+
+    private fun compute(user: AquaNetUser, config: Mai2AnnualConfig): Map<String, Any?> {
         val profile = repos.userData.findByCard(user.ghostCard) ?: (404 - "还没有舞萌 DX 游戏档案，去机台游玩一次吧")
         val logs = em.createQuery(
             """select p from Mai2UserPlaylog p where p.user.id = :uid
@@ -164,7 +183,7 @@ class Mai2AnnualService(
             "dataStart" to config.dataFrom(),
             "dataEnd" to config.dataTo(),
             "player" to mapOf("name" to profile.userName, "rating" to profile.playerRating, "highestRating" to profile.highestRating),
-            "stats" to if (shared) stats.copy(shops = emptyList(), partners = emptyList()) else stats,
+            "stats" to stats,
             "best35" to composition("recent_rating"),
             "best15" to composition("recent_rating_new"),
         )

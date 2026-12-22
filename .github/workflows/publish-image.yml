@@ -24,27 +24,10 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Verify profile imports, social data and account management
+      - name: Run the tests
         run: |
           chmod +x gradlew
-          ./gradlew test -PrunTests \
-            --tests test.Mai2CustomPortraitSaveTest \
-            --tests test.Mai2SocialProfileTest \
-            --tests test.Mai2CirclePointUploadTest \
-            --tests test.Mai2EventManagementTest \
-            --tests test.Mai2MagicalPassPeriodTest \
-            --tests test.Mai2VsGhostTest \
-            --tests test.Mai2ClaimTest \
-            --tests test.Mai2ClaimServiceTest \
-            --tests test.GameTournamentTest \
-            --tests test.Mai2GhostSeedTest \
-            --tests test.FeatureSwitchesTest \
-            --tests test.Mai2ImportSocialRetentionTest \
-            --tests test.ImportTransactionTest \
-            --tests test.ImportExportParityTest \
-            --tests test.AdminAccountManagementTest \
-            --tests test.NameReviewTest \
-            --tests test.WaccaDataExportTest --no-daemon
+          ./gradlew test -PrunTests --no-daemon
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4

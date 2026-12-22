@@ -1,5 +1,10 @@
 package icu.samnyan.aqua.net.utils
 
+import ext.*
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
+import org.springframework.web.servlet.HandlerInterceptor
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import ext.ensureEndingSlash
 import ext.path
 import jakarta.annotation.PostConstruct
@@ -32,8 +37,29 @@ class PathProps {
     }
 }
 
+/**
+ * Picture types people may upload, with the extension they are stored under. SVG is left out on purpose: it can
+ * contain scripts, which would run with the website's rights when somebody opens the picture's address.
+ */
+private val PICTURE_TYPES = mapOf("image/jpeg" to ".jpg", "image/png" to ".png", "image/gif" to ".gif", "image/webp" to ".webp")
+
+/** The file extension for an uploaded picture, judged by its content. */
+fun pictureExtension(bytes: ByteArray): String =
+    PICTURE_TYPES[TIKA.detect(bytes)] ?: (400 - "Invalid file type: only JPG, PNG, GIF and WebP pictures are supported")
+
 @Configuration
 class UploadStatic(val paths: PathProps): WebMvcConfigurer {
+    /** Uploaded files are only ever pictures. This also makes scripts in files stored before the type check harmless. */
+    override fun addInterceptors(registry: InterceptorRegistry) {
+        registry.addInterceptor(object : HandlerInterceptor {
+            override fun preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any): Boolean {
+                response.setHeader("X-Content-Type-Options", "nosniff")
+                response.setHeader("Content-Security-Policy", "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox")
+                return true
+            }
+        }).addPathPatterns("/uploads/**")
+    }
+
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
         println("Adding resource handlers")
         mapOf(

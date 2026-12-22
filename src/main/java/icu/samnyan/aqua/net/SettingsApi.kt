@@ -37,11 +37,13 @@ class SettingsApi(
     @Doc("Set a field in the game options")
     fun setField(@RP token: String, @RP key: String, @RP value: String) = us.jwt.auth(token) { u ->
         val field = fieldMap[key] ?: (400 - "Invalid field $key")
-        val options = u.gameOptions ?: AquaGameOptions().also {
-            userRepo.save(u.apply { gameOptions = it })
-        }
+        val options = u.gameOptions ?: AquaGameOptions()
         // Check field type
         field.setCast(options, value)
-        goRepo.save(options).also { fedy.onUserUpdated(u) }
+        // Saving a user returns a copy, so the first options have to be saved with the user: saved on their own they
+        // would become a second row that belongs to nobody.
+        val saved = if (u.gameOptions != null) goRepo.save(options)
+            else userRepo.save(u.apply { gameOptions = options }).gameOptions!!
+        saved.also { fedy.onUserUpdated(u) }
     }
 }

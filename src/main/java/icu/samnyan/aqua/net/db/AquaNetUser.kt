@@ -14,7 +14,9 @@ import icu.samnyan.aqua.sega.general.dao.CardRepository
 import icu.samnyan.aqua.sega.general.model.Card
 import icu.samnyan.aqua.sega.general.service.CardService
 import jakarta.persistence.*
+import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Query
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import java.io.Serializable
@@ -128,6 +130,15 @@ interface AquaNetUserRepo : JpaRepository<AquaNetUser, Long> {
     fun findByUsernameIgnoreCase(username: String): AquaNetUser?
     fun findByFriendCode(friendCode: String): AquaNetUser?
     fun findByGhostCardExtId(extId: Long): AquaNetUser?
+
+    /** Newest accounts first. [query] is a lowercase LIKE pattern with ! as the escape character. */
+    @Query("""select u from AquaNetUser u where u.regTime >= :from and u.regTime < :to and (:query = '%%'
+        or cast(u.auId as string) like :query escape '!' or lower(u.username) like :query escape '!'
+        or lower(u.displayName) like :query escape '!' or lower(u.email) like :query escape '!'
+        or exists (select 1 from SegaCard c where c.aquaUser = u and lower(c.luid) like :query escape '!')
+        or exists (select 1 from UserKeychip k where k.user = u and lower(k.keychipId) like :query escape '!'))
+        order by u.regTime desc, u.auId desc""")
+    fun search(query: String, from: Long, to: Long, page: Pageable): List<AquaNetUser>
 }
 
 data class SettingField(

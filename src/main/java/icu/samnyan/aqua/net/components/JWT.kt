@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.context.annotation.Configuration
 import org.springframework.stereotype.Service
+import java.time.Duration
 import java.time.Instant
 import java.util.*
 import javax.crypto.SecretKey
@@ -28,6 +29,10 @@ class JWT(
     val userRepo: AquaNetUserRepo,
     val sessionRepo: SessionTokenRepo
 ) {
+    companion object {
+        private val RENEW_AFTER = Duration.ofDays(1)
+    }
+
     val log = LoggerFactory.getLogger(JWT::class.java)!!
     lateinit var key: SecretKey
     lateinit var parser: JwtParser
@@ -94,9 +99,10 @@ class JWT(
                     return null
                 }
 
-                sessionRepo.save(token.apply{
-                    expiry = getTokenExpiry()
-                })
+                // Once a day is enough. A page sends several requests at once, and MariaDB refuses some of them when
+                // they all change the same row.
+                val renewed = getTokenExpiry()
+                if (token.expiry < renewed.minus(RENEW_AFTER)) sessionRepo.save(token.apply { expiry = renewed })
             }
 
             return token?.aquaNetUser

@@ -10,6 +10,7 @@ import icu.samnyan.aqua.net.db.ResetPasswordRepo
 import icu.samnyan.aqua.net.utils.AquaNetProps
 import icu.samnyan.aqua.net.utils.PathProps
 import icu.samnyan.aqua.net.utils.SUCCESS
+import icu.samnyan.aqua.net.utils.pictureExtension
 import icu.samnyan.aqua.sega.allnet.UserKeychip
 import icu.samnyan.aqua.sega.allnet.UserKeychipRepo
 import icu.samnyan.aqua.sega.chusan.model.Chu3Repos
@@ -209,11 +210,14 @@ class UserRegistrar(
 
         // Change the password
         val u = reset.aquaNetUser
-        async { userRepo.save(u.apply { pwHash = validator.checkPwHash(password) }) }
+        async {
+            userRepo.save(u.apply { pwHash = validator.checkPwHash(password) })
+            // Whoever knew the old password must not stay logged in
+            validator.clearAllSessions(u)
+            // Neither this link nor older ones may be used again
+            resetPasswordRepo.deleteAll(resetPasswordRepo.findByAquaNetUserAuId(u.auId))
+        }
         fedy.onUserUpdated(u)
-
-        // Remove the token from the list
-        resetPasswordRepo.delete(reset)
 
         return SUCCESS
     }
@@ -472,13 +476,9 @@ class UserRegistrar(
         // (e.g. the JFIF Pixel Flood attack that ImageIO is vulnerable to)
         // So we check file magic, then store the image without any processing
         val bytes = file.bytes
-        val mime = TIKA.detect(bytes) ?: (400 - "Invalid file type")
-
-        // Check if the file is an image
-        if (!mime.startsWith("image/")) 400 - "Invalid file type"
+        val name = "${u.auId}${pictureExtension(bytes)}"
 
         // Save the image
-        val name = "${u.auId}${MIMES.forName(mime)?.extension ?: ".jpg"}"
         async {
             (portraitPath / name).writeBytes(bytes)
             userRepo.save(u.apply { profilePicture = name })

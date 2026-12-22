@@ -4,6 +4,7 @@ import tools.jackson.core.JacksonException
 import ext.*
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.scheduling.annotation.Scheduled
+import java.util.concurrent.ConcurrentHashMap
 
 
 fun interface BaseHandler {
@@ -52,7 +53,7 @@ abstract class MeowApi(
     infix fun String.static(fn: () -> Any) = serialize(this, fn()).let { resp -> this { resp } }
 
     // Page Cache: {cache key: (timestamp, full list)}
-    val pageCache = mutableMapOf<String, Pair<Long, List<Any>>>()
+    val pageCache = ConcurrentHashMap<String, Pair<Long, List<Any>>>()
 
     fun String.pagedWithKind(key: String, addFn: AddFn) = this api@ {
         val p = addFn()

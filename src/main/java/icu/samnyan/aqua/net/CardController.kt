@@ -11,6 +11,7 @@ import icu.samnyan.aqua.sega.chusan.model.Chu3UserDataRepo
 import icu.samnyan.aqua.sega.diva.PlayerProfileRepository
 import icu.samnyan.aqua.sega.general.dao.CardRepository
 import icu.samnyan.aqua.sega.general.model.Card
+import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.sega.maimai2.model.Mai2UserDataRepo
 import icu.samnyan.aqua.sega.ongeki.OgkUserDataRepo
@@ -95,6 +96,8 @@ class CardController(
 
         // Bind the card
         card.aquaUser = u
+        // Admins used to mark cards as deleted instead of removing them; such a card is in use again now
+        if (card.status == CardStatus.DELETED) card.status = CardStatus.NORMAL
         async { cardRepository.save(card) }
 
         // Migrate selected data to the new user

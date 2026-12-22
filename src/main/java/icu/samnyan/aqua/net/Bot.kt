@@ -14,12 +14,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.context.annotation.Configuration
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RestController
+import java.security.MessageDigest
 
 @Configuration
 @ConfigurationProperties(prefix = "aqua-net.bot")
 class BotProps {
     var enabled: Boolean = false
     var secret: String = ""
+
+    /** The secret in the example configuration is public, so with it (or none) nobody gets in. */
+    fun accepts(given: String) = enabled && secret.isNotBlank() && secret != "hunter2" &&
+        MessageDigest.isEqual(given.toByteArray(), secret.toByteArray())
 }
 
 @RestController
@@ -32,7 +37,7 @@ class BotController(
     val mai2Db: Mai2Repos,
 ) {
     fun Str.checkSecret() {
-        if (this != props.secret) 403 - "Invalid Secret"
+        if (!props.accepts(this)) 403 - "Invalid Secret"
     }
 
     @PostMapping("/ranking-ban")

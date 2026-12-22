@@ -13,6 +13,7 @@ import icu.samnyan.aqua.net.games.mai2.Mai2Import
 import icu.samnyan.aqua.net.utils.ApiException
 import icu.samnyan.aqua.net.utils.PathProps
 import icu.samnyan.aqua.net.utils.SUCCESS
+import icu.samnyan.aqua.net.utils.pictureExtension
 import icu.samnyan.aqua.sega.chusan.model.Chu3UserDataRepo
 import icu.samnyan.aqua.sega.general.dao.CardRepository
 import icu.samnyan.aqua.sega.general.model.Card
@@ -144,8 +145,7 @@ class Fedy(
                 else us.update(ru, k, v)
             }
             pfpFile?.apply {
-                val mime = TIKA.detect(pfpFile.bytes).takeIf { it.startsWith("image/") } ?: (400 - "Invalid file type")
-                val name = "${ru.auId}${MIMES.forName(mime)?.extension ?: ".jpg"}"
+                val name = "${ru.auId}${pictureExtension(pfpFile.bytes)}"
                 (paths.aquaNetPortrait.path() / name).writeBytes(bytes)
                 ru.profilePicture = name
             }

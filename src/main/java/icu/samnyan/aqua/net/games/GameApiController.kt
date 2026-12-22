@@ -249,7 +249,7 @@ abstract class GameApiController<T : IUserData>(val name: String, userDataClass:
 
     @API("recommender-fetch")
     fun recommenderFetchPlays(@RP botSecret: String) = run {
-        if (botSecret != botProps.secret) 403 - "Invalid Secret"
+        if (!botProps.accepts(botSecret)) 403 - "Invalid Secret"
 
         us.em.createNativeQuery("""
             SELECT user_id, music_id, count(*) as count
@@ -262,7 +262,7 @@ abstract class GameApiController<T : IUserData>(val name: String, userDataClass:
 
     @API("recommender-update")
     fun recommenderUpdate(@RP botSecret: String, @RB data: Map<Long, List<Int>>) {
-        if (botSecret != botProps.secret) 403 - "Invalid Secret"
+        if (!botProps.accepts(botSecret)) 403 - "Invalid Secret"
         recommendedMusic = data
         logger.info("Recommender updated with ${data.size} users")
     }

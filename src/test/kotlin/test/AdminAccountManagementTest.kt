@@ -12,11 +12,16 @@ import icu.samnyan.aqua.sega.allnet.AllNetProps
 import icu.samnyan.aqua.sega.allnet.KeychipSessionRepo
 import icu.samnyan.aqua.sega.allnet.UserKeychipRepo
 import icu.samnyan.aqua.sega.chusan.model.Chu3Repos
+import icu.samnyan.aqua.sega.chusan.model.Chu3UserDataRepo
 import icu.samnyan.aqua.sega.general.GameMusicPopularity
 import icu.samnyan.aqua.sega.general.dao.CardRepository
+import icu.samnyan.aqua.sega.general.model.Card
+import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
+import icu.samnyan.aqua.sega.ongeki.OgkUserDataRepo
 import icu.samnyan.aqua.sega.ongeki.OngekiRepos
+import icu.samnyan.aqua.sega.ongeki.OngekiUserRepos
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
@@ -32,9 +37,20 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import java.time.LocalDate
 import java.time.ZoneId
 
-private class AdminFixture {
+private class AdminFixture(
+    val users: AquaNetUserRepo = mock(AquaNetUserRepo::class.java),
+    val cards: CardRepository = mock(CardRepository::class.java),
+    mai2: Mai2Repos = mock(Mai2Repos::class.java),
+) {
+    // Nobody has a profile in these games.
+    val chu3 = mock(Chu3Repos::class.java).also { val none = mock(Chu3UserDataRepo::class.java); `when`(it.userData).thenReturn(none) }
+    val ongeki = mock(OngekiRepos::class.java).also {
+        val repos = mock(OngekiUserRepos::class.java)
+        val none = mock(OgkUserDataRepo::class.java)
+        `when`(it.u).thenReturn(repos)
+        `when`(repos.data).thenReturn(none)
+    }
     val jwt = mock(JWT::class.java)
-    val users = mock(AquaNetUserRepo::class.java)
     val sessions = mock(SessionTokenRepo::class.java)
     val resets = mock(ResetPasswordRepo::class.java)
     val hasher = BCryptPasswordEncoder(4)
@@ -47,14 +63,14 @@ private class AdminFixture {
     )
     val accountDeletion = mock(AccountDeletionService::class.java)
     val api = AdminApi(
-        jwt, users, mock(CardRepository::class.java), mock(UserKeychipRepo::class.java),
-        mock(KeychipSessionRepo::class.java), mock(Mai2Repos::class.java), mock(Chu3Repos::class.java),
-        mock(OngekiRepos::class.java), accountDeletion, userServices, resets,
+        jwt, users, cards, mock(UserKeychipRepo::class.java),
+        mock(KeychipSessionRepo::class.java), mai2, chu3,
+        ongeki, accountDeletion, userServices, resets,
     )
 
     init {
         `when`(jwt.auth("admin-token")).thenReturn(actor)
-        `when`(users.findByAuId(target.auId)).thenReturn(target)
+        if (mockingDetails(users).isMock) `when`(users.findByAuId(target.auId)).thenReturn(target)
     }
 
     fun mvc() = MockMvcBuilders.standaloneSetup(api)
@@ -134,31 +150,43 @@ class AdminAccountManagementTest : StringSpec({
         f.hasher.matches("new-password", f.target.pwHash) shouldBe true
     }
 
-    "username search matches substrings ignoring case and includes all registration dates by default" {
-        val f = AdminFixture()
-        val old = AquaNetUser(auId = 2, username = "DongYin", regTime = registeredOn("2019-01-01"))
-        val recent = AquaNetUser(auId = 3, username = "other", regTime = registeredOn("2026-10-08"))
-        `when`(f.users.findAll()).thenReturn(listOf(old, recent))
-        f.api.users("admin-token", "  ONGyi  ").map { it["auId"] } shouldBe listOf(2L)
-        f.api.users("admin-token").map { it["auId"] } shouldBe listOf(3L, 2L)
-        f.api.users("admin-token", "", " ", "").map { it["auId"] } shouldBe listOf(3L, 2L)
-        f.mvc().perform(post("/api/v2/admin/users").param("token", "admin-token").param("query", "yin"))
-            .andExpect(status().isOk).andReturn().response.contentAsString.let {
-                JACKSON.readTree(it).size() shouldBe 1
+    "account search matches substrings of names, cards and keychips, newest first" {
+        TestDatabase().use { db ->
+            fun add(id: Long, name: String, date: String) = db.player(id) { _, card, u ->
+                u.username = name; u.regTime = registeredOn(date); card.luid = "0310$id"
             }
+            add(11, "DongYin", "2019-01-01"); add(12, "other_1", "2026-10-07"); add(13, "otherX1", "2026-10-08")
+            val f = AdminFixture(db.repo<AquaNetUserRepo>(), db.repo<CardRepository>())
+            fun names(query: String? = null, from: String? = null, to: String? = null) =
+                db.tx { f.api.users("admin-token", query, from, to).map { it["username"] } }
+            names("  ONGyi  ") shouldBe listOf("DongYin")
+            names() shouldBe listOf("otherX1", "other_1", "DongYin")
+            names("", " ", "") shouldBe listOf("otherX1", "other_1", "DongYin")
+            names("r_1") shouldBe listOf("other_1") // not a wildcard
+            names("%") shouldBe emptyList()
+            names("031011") shouldBe listOf("DongYin")
+            names(from = "2026-10-07", to = "2026-10-07") shouldBe listOf("other_1")
+            names(to = "2026-10-07") shouldBe listOf("other_1", "DongYin")
+            names(from = "2026-10-07") shouldBe listOf("otherX1", "other_1")
+        }
     }
 
-    "registration filters support open ranges and include the entire end date" {
-        val f = AdminFixture()
-        `when`(f.users.findAll()).thenReturn(listOf(
-            AquaNetUser(auId = 1, regTime = registeredOn("2026-10-06")),
-            AquaNetUser(auId = 2, regTime = registeredOn("2026-10-07") + 86_399_000),
-            AquaNetUser(auId = 3, regTime = registeredOn("2026-10-08")),
-        ))
-        f.api.users("admin-token", regFrom = "2026-10-07", regTo = "2026-10-07")
-            .map { it["auId"] } shouldBe listOf(2L)
-        f.api.users("admin-token", regTo = "2026-10-07").map { it["auId"] } shouldBe listOf(2L, 1L)
-        f.api.users("admin-token", regFrom = "2026-10-07").map { it["auId"] } shouldBe listOf(3L, 2L)
+    "card search hides placeholder cards until they are searched for" {
+        TestDatabase().use { db ->
+            db.player(21)
+            db.tx {
+                db.em.persist(Card(extId = 22, luid = "03100022", registerTime = LocalDate.parse("2026-10-07").atTime(23, 59), status = CardStatus.DELETED))
+                db.em.persist(Card(extId = 23, luid = "Unmigrated data of card 03100022"))
+            }
+            val f = AdminFixture(db.repo<AquaNetUserRepo>(), db.repo<CardRepository>(), db.mai2)
+            fun cards(query: String? = null, from: String? = null, to: String? = null) =
+                db.tx { f.api.cards("admin-token", query, from, to).map { it["extId"] }.toSet() }
+            cards() shouldBe setOf(21L, 22L)
+            cards("03100022") shouldBe setOf(22L, 23L)
+            cards("deleted") shouldBe setOf(22L)
+            cards("U21") shouldBe setOf(21L)
+            cards(from = "2026-10-07", to = "2026-10-07") shouldBe setOf(22L)
+        }
     }
 
     "invalid and reversed dates report a client error instead of searching an unintended range" {
@@ -168,7 +196,7 @@ class AdminAccountManagementTest : StringSpec({
             f.api.users("admin-token", regFrom = "2026-10-08", regTo = "2026-10-07")
         }.code shouldBe 400
         shouldThrow<ApiException> { f.api.cards("admin-token", regTo = "2026-02-30") }.code shouldBe 400
-        verify(f.users, never()).findAll()
+        verifyNoInteractions(f.users, f.cards)
     }
 
     "only the super admin can grant or revoke admin permissions" {

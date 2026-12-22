@@ -28,6 +28,9 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.bind.annotation.RequestMethod
+import icu.samnyan.aqua.sega.general.model.CardStatus
+import java.time.LocalDateTime
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
@@ -59,12 +62,11 @@ class AdminApi(
         private val keychipPattern = Regex("^[A-Z\\d]{15}$")
         private const val DEFAULT_MAI2_ICON = 1
         /** The name a profile gets when an admin resets it, per game. */
-        private val PLACEHOLDER_CARD_PREFIXES = listOf("Migrated data of ", "Unmigrated data of ")
-    private fun isPlaceholderCard(card: Card) = !card.isGhost && PLACEHOLDER_CARD_PREFIXES.any { card.luid.startsWith(it) }
-
-    private val DEFAULT_GAME_NAMES = mapOf("mai2" to "maimai", "chu3" to "CHUNITHM", "ongeki" to "ONGEKI")
+        private val DEFAULT_GAME_NAMES = mapOf("mai2" to "maimai", "chu3" to "CHUNITHM", "ongeki" to "ONGEKI")
         /** Icon 10 makes the cabinet show the user's custom portrait. */
         private const val CUSTOM_PORTRAIT_ICON = 10
+        private val MIN_TIME = LocalDateTime.of(1000, 1, 1, 0, 0)
+        private val MAX_TIME = LocalDateTime.of(9999, 1, 1, 0, 0)
     }
 
     private fun admin(token: Str): AquaNetUser = jwt.auth(token).also {
@@ -212,8 +214,9 @@ class AdminApi(
         return from to to
     }
 
-    private fun inDateRange(value: Long, from: Long?, to: Long?) =
-        (from == null || value >= from) && (to == null || value < to)
+    /** A LIKE pattern for "contains", with ! escaping what LIKE would treat as a wildcard. */
+    private fun likePattern(query: Str?) =
+        "%" + query.orEmpty().trim().lowercase(Locale.ROOT).replace(Regex("[!%_]")) { "!" + it.value } + "%"
 
     @API("/users")
     @Transactional
@@ -224,20 +227,9 @@ class AdminApi(
         @RP(required = false) regTo: Str? = null,
     ): List<Map<String, Any?>> {
         admin(token)
-        val q = query.orEmpty().trim().lowercase(Locale.ROOT)
         val (from, to) = registrationRange(regFrom, regTo)
-        return userRepo.findAll().sortedWith(compareByDescending<AquaNetUser> { it.regTime }.thenByDescending { it.auId }).asSequence()
-            .filter { u ->
-                inDateRange(u.regTime, from, to) &&
-                (q.isBlank() || listOf(
-                    u.auId.toString(), u.username, u.displayName, u.email,
-                    u.cards.joinToString(" ") { it.luid },
-                    u.keychips.joinToString(" ") { it.keychipId },
-                ).any { it.lowercase(Locale.ROOT).contains(q) })
-            }
-            .take(100)
+        return userRepo.search(likePattern(query), from ?: 0, to ?: Long.MAX_VALUE, PageRequest.of(0, 100))
             .map(::userSummary)
-            .toList()
     }
 
     @API("/cards")
@@ -249,22 +241,12 @@ class AdminApi(
         @RP(required = false) regTo: Str? = null,
     ): List<Map<String, Any?>> {
         admin(token)
-        val q = query.orEmpty().trim().lowercase(Locale.ROOT)
+        val q = query.orEmpty().trim()
         val (from, to) = registrationRange(regFrom, regTo)
-        return cardRepo.findAll().sortedWith(compareByDescending<Card> { it.registerTime }.thenByDescending { it.id }).asSequence()
-            .filter { card ->
-                val owner = card.aquaUser
-                // Placeholder cards that only hold migrated/orphaned old profiles are hidden unless searched for
-                (q.isNotBlank() || !isPlaceholderCard(card)) &&
-                inDateRange(card.registerTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), from, to) &&
-                (q.isBlank() || listOf(
-                    card.id.toString(), card.extId.toString(), card.luid, card.status.name,
-                    owner?.auId?.toString().orEmpty(), owner?.username.orEmpty(), owner?.email.orEmpty(),
-                ).any { it.lowercase(Locale.ROOT).contains(q) })
-            }
-            .take(200)
+        fun time(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDateTime()
+        val statuses = if (q.isEmpty()) emptyList() else CardStatus.entries.filter { it.name.contains(q, ignoreCase = true) }
+        return cardRepo.search(likePattern(q), statuses, from?.let(::time) ?: MIN_TIME, to?.let(::time) ?: MAX_TIME, PageRequest.of(0, 200))
             .map { cardSummary(it, includeOwner = true) }
-            .toList()
     }
 
     @API("/analytics")
@@ -290,18 +272,20 @@ class AdminApi(
             FROM maimai2_user_playlog p
             JOIN maimai2_user_detail md ON md.id = p.user_id
             JOIN sega_card sc ON sc.id = md.aime_card_id
-            WHERE STR_TO_DATE(p.user_play_date, '%Y-%m-%d') >= :startDate
-              AND STR_TO_DATE(p.user_play_date, '%Y-%m-%d') < :endDate
+            WHERE p.user_play_date >= :startDate
+              AND p.user_play_date < :endDate
         """.trimIndent())
             .setParameter("startDate", start.toLocalDate().toString())
             .setParameter("endDate", end.toLocalDate().toString())
             .singleResult as Array<*>
+        // Dates are stored as "yyyy-MM-dd HH:mm:ss" text. Comparing the text itself lets MariaDB use its index.
         // Players whose very first recorded play falls on each day of the range.
         val newPlayersByDay = em.createNativeQuery("""
-            SELECT DATE_FORMAT(t.first_day, '%Y-%m-%d'), COUNT(*)
-            FROM (SELECT p.user_id, MIN(STR_TO_DATE(p.user_play_date, '%Y-%m-%d')) AS first_day
-                  FROM maimai2_user_playlog p GROUP BY p.user_id) t
-            WHERE t.first_day >= :startDate AND t.first_day < :endDate
+            SELECT LEFT(t.first_play, 10), COUNT(*)
+            FROM (SELECT p.user_id, MIN(p.user_play_date) AS first_play FROM maimai2_user_playlog p
+                  WHERE p.user_play_date >= :startDate AND p.user_play_date < :endDate GROUP BY p.user_id) t
+            WHERE NOT EXISTS (SELECT 1 FROM maimai2_user_playlog o
+                  WHERE o.user_id = t.user_id AND o.user_play_date >= '1' AND o.user_play_date < :startDate)
             GROUP BY 1
         """.trimIndent())
             .setParameter("startDate", start.toLocalDate().toString())
@@ -314,8 +298,8 @@ class AdminApi(
         val playsByHour = em.createNativeQuery("""
             SELECT CAST(SUBSTRING(p.user_play_date, 12, 2) AS UNSIGNED) AS play_hour, COUNT(*)
             FROM maimai2_user_playlog p
-            WHERE STR_TO_DATE(p.user_play_date, '%Y-%m-%d') >= :startDate
-              AND STR_TO_DATE(p.user_play_date, '%Y-%m-%d') < :endDate
+            WHERE p.user_play_date >= :startDate
+              AND p.user_play_date < :endDate
             GROUP BY play_hour
         """.trimIndent())
             .setParameter("startDate", start.toLocalDate().toString())
@@ -326,15 +310,15 @@ class AdminApi(
             }
         val hours = (0..23).map { mapOf("hour" to it, "plays" to (playsByHour[it] ?: 0L)) }
         val trend = em.createNativeQuery("""
-            SELECT DATE_FORMAT(STR_TO_DATE(p.user_play_date, '%Y-%m-%d'), '%Y-%m-%d'),
+            SELECT LEFT(p.user_play_date, 10),
                    COUNT(*), COUNT(DISTINCT p.user_id),
                    COUNT(DISTINCT CASE WHEN sc.is_ghost = 1 THEN p.user_id END),
                    COALESCE(AVG(p.achievement), 0)
             FROM maimai2_user_playlog p
             JOIN maimai2_user_detail md ON md.id = p.user_id
             JOIN sega_card sc ON sc.id = md.aime_card_id
-            WHERE STR_TO_DATE(p.user_play_date, '%Y-%m-%d') >= :startDate
-              AND STR_TO_DATE(p.user_play_date, '%Y-%m-%d') < :endDate
+            WHERE p.user_play_date >= :startDate
+              AND p.user_play_date < :endDate
             GROUP BY 1 ORDER BY 1
         """.trimIndent())
             .setParameter("startDate", start.toLocalDate().toString())
@@ -349,8 +333,8 @@ class AdminApi(
         val ranking = em.createNativeQuery("""
             SELECT music_id, COUNT(*) AS play_count, COALESCE(AVG(achievement), 0)
             FROM maimai2_user_playlog
-            WHERE STR_TO_DATE(user_play_date, '%Y-%m-%d') >= :startDate
-              AND STR_TO_DATE(user_play_date, '%Y-%m-%d') < :endDate
+            WHERE user_play_date >= :startDate
+              AND user_play_date < :endDate
             GROUP BY music_id ORDER BY play_count DESC, music_id ASC LIMIT 20
         """.trimIndent())
             .setParameter("startDate", start.toLocalDate().toString())
@@ -382,12 +366,13 @@ class AdminApi(
             FROM maimai2_user_playlog p
             JOIN maimai2_user_detail md ON md.id = p.user_id
             JOIN sega_card sc ON sc.id = md.aime_card_id
-            WHERE STR_TO_DATE(p.user_play_date, '%Y-%m-%d') = :day
+            WHERE p.user_play_date >= :day AND p.user_play_date < :nextDay
             GROUP BY sc.ext_id, md.user_name, sc.is_ghost
             ORDER BY COUNT(*) DESC, sc.ext_id ASC
             LIMIT 300
         """.trimIndent())
             .setParameter("day", day.toString())
+            .setParameter("nextDay", day.plusDays(1).toString())
             .resultList.map { row ->
                 val v = row as Array<*>
                 mapOf(

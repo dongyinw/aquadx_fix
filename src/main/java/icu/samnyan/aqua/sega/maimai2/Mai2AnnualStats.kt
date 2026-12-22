@@ -110,9 +110,10 @@ object Mai2AnnualStats {
             earliest = plays.minByOrNull(::minuteOfGameDay)?.let(::play),
             latest = plays.maxByOrNull(::minuteOfGameDay)?.let(::play),
             charts = charts,
-            shops = top(plays.map { it.placeName }.filter { it.isNotBlank() }),
-            partners = top(plays.flatMap { listOf(it.playedUserName1, it.playedUserName2, it.playedUserName3) }
-                .filter { it.isNotBlank() && it != playerName }),
+            // These columns can be NULL in the database, whatever the type of the properties says.
+            shops = top(plays.mapNotNull { it.placeName as String? }.filter { it.isNotBlank() }),
+            partners = top(plays.flatMap { listOf<String?>(it.playedUserName1, it.playedUserName2, it.playedUserName3) }
+                .filterNotNull().filter { it.isNotBlank() && it != playerName }),
         )
     }
 }
