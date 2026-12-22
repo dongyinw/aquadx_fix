@@ -306,6 +306,8 @@ const zhSettings: typeof EN_REF_SETTINGS = {
   "settings.fields.hideCountry.desc": "您的注册国家不会在个人资料中显示",
   "settings.fields.displayCandidates.name": "显示推荐曲目",
   "settings.fields.displayCandidates.desc": "在您的个人资料中显示可能提升您评分的曲目（如有）",
+  'settings.fields.mai2FriendPrompt.name': '拼机后询问是否成为好友',
+  'settings.fields.mai2FriendPrompt.desc': '关闭后，与陌生人拼机时机台不再显示「是否成为好友」界面。任意一方关闭即不显示。',
   'settings.fields.enableMusicRank.name': '在你的机台上启用「推荐乐曲排行榜」',
   'settings.fields.enableMusicRank.desc': '如果你自己设计了排行榜的话,可以关闭这个（会影响你自己的机器）。',
   'settings.profile.picture': '头像',

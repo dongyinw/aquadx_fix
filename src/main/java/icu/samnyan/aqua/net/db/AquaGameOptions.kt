@@ -69,6 +69,10 @@ class AquaGameOptions(
     @SettingField("mai2")
     var enableMusicRank: Boolean = true,
 
+    /** Off: the cabinet does not offer to become friends after playing together with someone else. */
+    @SettingField("mai2") @Column(name = "mai2_friend_prompt")
+    var mai2FriendPrompt: Boolean = true,
+
     @SettingField("ongeki")
     var ongekiInfiniteKaika: Boolean = false,
 

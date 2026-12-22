@@ -1,6 +1,7 @@
 package test
 
 import icu.samnyan.aqua.net.components.JWT
+import icu.samnyan.aqua.net.db.AquaGameOptions
 import icu.samnyan.aqua.net.db.AquaNetUser
 import icu.samnyan.aqua.net.db.AquaUserServices
 import icu.samnyan.aqua.net.games.mai2.Mai2SocialFriend
@@ -54,6 +55,16 @@ class Mai2SocialProfileTest : StringSpec({
         `when`(f.repos.userData.findByCardExtId(102)).thenReturn(f.other)
         f.service.gameFriendCheck(100, 100, 102) shouldBe mapOf("returnCode" to 1)
         verify(f.repos.userData, never()).findById(102)
+    }
+
+    "either player can turn the friend question off" {
+        val f = SocialProfileFixture()
+        `when`(f.repos.userData.findByCardExtId(102)).thenReturn(f.other)
+        f.account.gameOptions = AquaGameOptions()
+        f.service.gameFriendCheck(100, 100, 102) shouldBe mapOf("returnCode" to 1)
+        f.account.gameOptions!!.mai2FriendPrompt = false
+        f.service.gameFriendCheck(100, 100, 102) shouldBe mapOf("returnCode" to 0)
+        f.service.gameFriendCheck(102, 102, 100) shouldBe mapOf("returnCode" to 0)
     }
 
     "game friend check rejects a pair that excludes the requesting card" {

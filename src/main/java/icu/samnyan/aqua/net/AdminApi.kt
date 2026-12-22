@@ -11,7 +11,6 @@ import icu.samnyan.aqua.sega.allnet.UserKeychip
 import icu.samnyan.aqua.sega.allnet.UserKeychipRepo
 import icu.samnyan.aqua.sega.general.dao.CardRepository
 import icu.samnyan.aqua.sega.general.model.Card
-import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2ItemKind
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserDetail
@@ -775,12 +774,9 @@ class AdminApi(
     @API("/card/delete")
     fun cardDelete(@RP token: Str, @RP cardId: Long): Map<String, Any> {
         val actor = admin(token)
-        val card = cardRepo.findById(cardId).orElse(null) ?: (404 - "Card not found")
-        if (card.isGhost) 400 - "The ghost card can only be removed with its Net account"
-        card.status = CardStatus.DELETED
-        card.aquaUser = null
-        cardRepo.saveAndFlush(card)
-        log.info("Admin {} deleted card {}", actor.auId, card.id)
+        val cleanup = accountDeletion.deleteCardData(cardId)
+        accountDeletion.deleteUploadedFiles(cleanup)
+        log.info("Admin {} deleted card {}", actor.auId, cardId)
         return mapOf("success" to true)
     }
 

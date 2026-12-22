@@ -558,7 +558,7 @@ window.sdk = { USER, USERBOX, CARD, GAME, DATA, SETTING, TRANSFER, FEDY }
 export interface AnnualStatus { open: boolean; year: number; startDate: string; endDate: string }
 export interface AnnualPlay { date: string; time: string; musicId: number; level: number; achievement: number }
 export interface AnnualChart { musicId: number; level: number; plays: number; best: number; combo: number; sync: number; first: string }
-export interface AnnualMonth { month: number; plays: number; topMusicId: number | null; topLevel: number; topPlays: number; topBest: number }
+export interface AnnualMonth { year: number; month: number; plays: number; topMusicId: number | null; topLevel: number; topPlays: number; topBest: number }
 export interface AnnualNamed { name: string; plays: number }
 export interface AnnualStats {
   plays: number; credits: number; days: number; songs: number; longestStreak: number; notes: number; newRecords: number
@@ -570,13 +570,13 @@ export interface AnnualStats {
   charts: AnnualChart[]; shops: AnnualNamed[]; partners: AnnualNamed[]
 }
 export interface AnnualReport {
-  year: number
+  year: number; dataStart: string; dataEnd: string
   player: { name: string, rating: number, highestRating: number }
   stats: AnnualStats
   best35: string[]; best15: string[]
   message: string; shareCode?: string | null
 }
-export interface AnnualConfig { enabled: boolean; year: number; startDate: string; endDate: string }
+export interface AnnualConfig { enabled: boolean; year: number; startDate: string; endDate: string; dataStart: string; dataEnd: string }
 export interface AnnualViews {
   year: number; viewers: number; views: number; newToday: number; shared: number; shareViews: number
   daily: { date: string, viewers: number }[]

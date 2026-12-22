@@ -159,8 +159,9 @@
             <p class="name">{report.player.name}</p>
             <div class="rating"><small>DX RATING</small><strong>{report.player.rating}</strong></div>
             {#if s.ratingStart && s.ratingEnd}
-              <p>年初 <b>{s.ratingStart}</b> → 年末 <b>{s.ratingEnd}</b>（{s.ratingEnd >= s.ratingStart ? "+" : ""}{s.ratingEnd - s.ratingStart}）</p>
+              <p>期初 <b>{s.ratingStart}</b> → 期末 <b>{s.ratingEnd}</b>（{s.ratingEnd >= s.ratingStart ? "+" : ""}{s.ratingEnd - s.ratingStart}）</p>
             {/if}
+            <p class="muted">数据统计：{report.dataStart.slice(0, 10)} 至 {report.dataEnd.slice(0, 10)}</p>
             <p class="muted">那些熟悉的旋律，你还记得几首？</p>
 
           {:else if current === "年度足迹"}
@@ -175,7 +176,7 @@
             </div>
             <div class="bars">
               {#each s.months as m}
-                <div class="bar" title={`${m.month} 月 ${m.plays} 次`}>
+                <div class="bar" title={`${m.year} 年 ${m.month} 月 ${m.plays} 次`}>
                   <small>{m.plays || ""}</small><i class:peak={m.plays === maxMonth} style={`height:${m.plays / maxMonth * 100}px`}></i><span>{m.month}</span>
                 </div>
               {/each}
@@ -184,7 +185,7 @@
 
           {:else if current === "时间记录"}
             <h2>时间记得很清楚</h2>
-            {#if s.firstPlay}<div class="row-card"><small>今年第一首 · {date(s.firstPlay.date)}</small><span>{playText(s.firstPlay)}</span></div>{/if}
+            {#if s.firstPlay}<div class="row-card"><small>年度第一首 · {date(s.firstPlay.date)}</small><span>{playText(s.firstPlay)}</span></div>{/if}
             {#if s.busiestDay}<div class="row-card"><small>最投入的一天 · {date(s.busiestDay.date)}</small><span>一天打了 {s.busiestDay.plays} 首</span></div>{/if}
             {#if s.earliest}<div class="row-card"><small>最早开局 · {date(s.earliest.date)} {s.earliest.time}</small><span>{playText(s.earliest)}</span></div>{/if}
             {#if s.latest}<div class="row-card"><small>最晚收工 · {date(s.latest.date)} {s.latest.time}</small><span>{playText(s.latest)}</span></div>{/if}

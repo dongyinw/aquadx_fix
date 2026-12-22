@@ -261,11 +261,16 @@ class Mai2SocialService(
         return first to second
     }
 
+    private fun wantsFriendPrompt(profile: Mai2UserDetail) =
+        profile.card?.aquaUser?.gameOptions?.mai2FriendPrompt != false
+
+    /** The cabinet only shows its "become friends?" screen for a code above 0. Either player can turn it off. */
     @Transactional(readOnly = true)
     fun gameFriendCheck(extId: Long, userId1: Long, userId2: Long): Map<String, Int> {
         val pair = gamePair(extId, userId1, userId2) ?: return mapOf("returnCode" to 0)
         val existing = relation(pair.first.id, pair.second.id)?.status == Mai2SocialFriend.ACCEPTED
-        return mapOf("returnCode" to if (existing) 0 else 1)
+        val ask = !existing && wantsFriendPrompt(pair.first) && wantsFriendPrompt(pair.second)
+        return mapOf("returnCode" to if (ask) 1 else 0)
     }
 
     @Transactional

@@ -6,12 +6,14 @@ import icu.samnyan.aqua.net.games.mai2.Mai2AnnualConfig
 import icu.samnyan.aqua.net.games.mai2.Mai2AnnualReportRepo
 import icu.samnyan.aqua.net.games.mai2.Mai2AnnualService
 import icu.samnyan.aqua.sega.general.dao.PropertyEntryRepository
+import icu.samnyan.aqua.sega.general.model.PropertyEntry
 import icu.samnyan.aqua.sega.maimai2.Mai2AnnualStats
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserDetail
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserPlaylog
 import io.kotest.assertions.throwables.shouldThrowAny
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import java.time.YearMonth
 
 private fun log(owner: Mai2UserDetail, date: String, music: Int, achv: Int, combo: Int = 0, place: String = "机厅") =
     Mai2UserPlaylog().apply {
@@ -27,7 +29,7 @@ class Mai2AnnualTest : StringSpec({
             log(owner, "2026-03-02 02:30:00", 1, 1006000, combo = 3),
             log(owner, "2026-03-02 09:00:00", 2, 1000000, combo = 1),
             log(owner, "2026-05-10 12:00:00", 2, 800000),
-        ), "me")
+        ), "me", YearMonth.of(2026, 1), YearMonth.of(2026, 12))
         stats.plays shouldBe 4
         stats.days shouldBe 3
         stats.songs shouldBe 2
@@ -44,7 +46,7 @@ class Mai2AnnualTest : StringSpec({
     }
 
     "an empty year has no highlights" {
-        val stats = Mai2AnnualStats.compute(emptyList(), "me")
+        val stats = Mai2AnnualStats.compute(emptyList(), "me", YearMonth.of(2026, 1), YearMonth.of(2026, 12))
         stats.plays shouldBe 0
         stats.busiestDay shouldBe null
         stats.months.size shouldBe 12
@@ -76,6 +78,36 @@ class Mai2AnnualTest : StringSpec({
             db.tx { service.saveConfig(Mai2AnnualConfig(enabled = true, year = 2026, endDate = "2000-01-01 00:00:00")) }
             shouldThrowAny { service.report(user) }
             shouldThrowAny { service.shared(code) }
+        }
+    }
+
+    "admins choose which plays are counted, across a new year" {
+        TestDatabase().use { db ->
+            val profile = db.player(1) { _, _, _ -> }
+            db.tx {
+                for (date in listOf("2025-11-30 23:59:59", "2025-12-01 00:00:00", "2026-01-05 12:00:00.0",
+                    "2026-11-30 23:59:59.0", "2026-12-01 00:00:00")) db.em.persist(log(profile, date, 5, 1000000))
+            }
+            val properties = db.repo<PropertyEntryRepository>()
+            val users = db.repo<AquaNetUserRepo>()
+            val service = Mai2AnnualService(properties, db.repo<Mai2AnnualReportRepo>(), users, db.mai2, db.em)
+            val user = users.findByUsernameIgnoreCase("u1")!!
+            fun stats() = db.tx { service.report(user) }["stats"] as Mai2AnnualStats.Stats
+
+            // Settings from before the data period existed keep working and count the calendar year.
+            db.tx { properties.save(PropertyEntry("mai2_annual_config", "true|2026||")) }
+            stats().plays shouldBe 3
+
+            val config = Mai2AnnualConfig(enabled = true, year = 2026, dataStart = "2025-12-01 00:00:00", dataEnd = "2026-11-30 23:59:59")
+            db.tx { service.saveConfig(config) }
+            service.config() shouldBe config
+            stats().plays shouldBe 3
+            stats().months.map { it.year to it.month }.let { it.first() to it.last() } shouldBe ((2025 to 12) to (2026 to 11))
+            stats().months.sumOf { it.plays } shouldBe 3
+
+            shouldThrowAny { service.saveConfig(config.copy(dataEnd = "2025-11-01 00:00:00")) }
+            shouldThrowAny { service.saveConfig(config.copy(dataEnd = "2026-12-01 00:00:00")) }
+            shouldThrowAny { service.saveConfig(config.copy(dataEnd = "2026-02-30 00:00:00")) }
         }
     }
 })

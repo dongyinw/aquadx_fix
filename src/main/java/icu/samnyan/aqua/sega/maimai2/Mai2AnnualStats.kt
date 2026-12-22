@@ -2,8 +2,9 @@ package icu.samnyan.aqua.sega.maimai2
 
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserPlaylog
 import java.time.LocalDate
+import java.time.YearMonth
 
-/** Turns one player's playlogs of a year into the numbers of the annual report. */
+/** Turns one player's playlogs of the report's data period into the numbers of the annual report. */
 object Mai2AnnualStats {
     /** Cabinets reopen at 07:00, so a play before that belongs to the night before. */
     private const val DAY_START_HOUR = 7
@@ -11,7 +12,7 @@ object Mai2AnnualStats {
 
     data class Play(val date: String, val time: String, val musicId: Int, val level: Int, val achievement: Int)
     data class Chart(val musicId: Int, val level: Int, val plays: Int, val best: Int, val combo: Int, val sync: Int, val first: String)
-    data class Month(val month: Int, val plays: Int, val topMusicId: Int?, val topLevel: Int, val topPlays: Int, val topBest: Int)
+    data class Month(val year: Int, val month: Int, val plays: Int, val topMusicId: Int?, val topLevel: Int, val topPlays: Int, val topBest: Int)
     data class Day(val date: String, val plays: Int)
     data class Named(val name: String, val plays: Int)
 
@@ -52,7 +53,7 @@ object Mai2AnnualStats {
         .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
         .take(5).map { Named(it.key, it.value) }
 
-    fun compute(logs: List<Mai2UserPlaylog>, playerName: String): Stats {
+    fun compute(logs: List<Mai2UserPlaylog>, playerName: String, from: YearMonth, to: YearMonth): Stats {
         val plays = logs.filter { !it.isPlayTutorial && it.userPlayDate.length >= 16 }.sortedBy { it.userPlayDate }
 
         val charts = plays.groupBy { it.musicId to it.level }.map { (key, list) ->
@@ -71,12 +72,12 @@ object Mai2AnnualStats {
             "fc" to normal.count { it.combo >= 1 },
         )
 
-        val byMonth = plays.groupBy { it.userPlayDate.substring(5, 7).toIntOrNull() ?: 0 }
-        val months = (1..12).map { month ->
-            val list = byMonth[month].orEmpty()
+        val byMonth = plays.groupBy { it.userPlayDate.substring(0, 7) }
+        val months = generateSequence(from) { it.plusMonths(1) }.takeWhile { it <= to }.toList().map { month ->
+            val list = byMonth[month.toString()].orEmpty()
             val favourite = list.groupBy { it.musicId to it.level }.values
                 .maxWithOrNull(compareBy<List<Mai2UserPlaylog>> { it.size }.thenBy { l -> l.maxOf { it.achievement } })
-            Month(month, list.size, favourite?.first()?.musicId, favourite?.first()?.level ?: 0,
+            Month(month.year, month.monthValue, list.size, favourite?.first()?.musicId, favourite?.first()?.level ?: 0,
                 favourite?.size ?: 0, favourite?.maxOf { it.achievement } ?: 0)
         }
 

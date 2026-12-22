@@ -19,6 +19,8 @@
   const beijingNow = () => new Date().toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" })
   const inputDate = (date: string) => date.slice(0, 16).replace(" ", "T")
   const serverDate = (date: string) => date ? `${date.replace("T", " ")}${date.length === 16 ? ":00" : ""}` : ""
+  // The picker has no seconds; the chosen last minute counts in full.
+  const endOfMinute = (date: string) => date.replace(/:00$/, ":59")
   const time = (value: string | null) => value ? value.slice(0, 16).replace("T", " ") : "—"
 
   function state(c: AnnualConfig) {
@@ -31,7 +33,7 @@
 
   function adopt(c: AnnualConfig) {
     saved = c
-    form = { ...c, startDate: inputDate(c.startDate), endDate: inputDate(c.endDate) }
+    form = { ...c, startDate: inputDate(c.startDate), endDate: inputDate(c.endDate), dataStart: inputDate(c.dataStart), dataEnd: inputDate(c.dataEnd) }
   }
 
   async function load() {
@@ -46,7 +48,7 @@
     if (!form) return
     saving = true
     try {
-      adopt(await ANNUAL.adminSave({ ...form, year: Number(form.year), startDate: serverDate(form.startDate), endDate: serverDate(form.endDate) }))
+      adopt(await ANNUAL.adminSave({ ...form, year: Number(form.year), startDate: serverDate(form.startDate), endDate: serverDate(form.endDate), dataStart: serverDate(form.dataStart), dataEnd: endOfMinute(serverDate(form.dataEnd)) }))
       toast.success("年度报告设置已保存")
       await refreshAnnualStatus()
       views = await ANNUAL.adminViews(saved!.year)
@@ -66,13 +68,16 @@
 
   {#if form && saved}
     <form class="card editor" on:submit|preventDefault={submit}>
-      <div class="head"><strong>入口设置</strong><span class={`badge ${state(saved).tone}`}>{state(saved).text}</span></div>
+      <div class="head"><strong>年报设置</strong><span class={`badge ${state(saved).tone}`}>{state(saved).text}</span></div>
       <label class="check"><input type="checkbox" class="switch" bind:checked={form.enabled} />开启年度报告入口</label>
       <div class="fields">
         <label class="field"><span class="field-label">报告年份</span><input type="number" min="2015" max="2100" required bind:value={form.year} /></label>
-        <label class="field"><span class="field-label">开始时间</span><input type="datetime-local" bind:value={form.startDate} /></label>
-        <label class="field"><span class="field-label">结束时间</span><input type="datetime-local" bind:value={form.endDate} /></label>
+        <label class="field"><span class="field-label">入口开始时间</span><input type="datetime-local" bind:value={form.startDate} /></label>
+        <label class="field"><span class="field-label">入口结束时间</span><input type="datetime-local" bind:value={form.endDate} /></label>
+        <label class="field"><span class="field-label">数据采集开始</span><input type="datetime-local" bind:value={form.dataStart} /></label>
+        <label class="field"><span class="field-label">数据采集结束</span><input type="datetime-local" bind:value={form.dataEnd} /></label>
       </div>
+      <p class="hint">数据采集时间决定统计哪段时间内的游玩记录，最长一年。留空则为报告年份的 1 月 1 日 00:00 至 12 月 31 日 23:59。</p>
       <button class="btn-primary" type="submit" disabled={saving}>{#if saving}<Spinner />{/if}保存</button>
     </form>
   {/if}

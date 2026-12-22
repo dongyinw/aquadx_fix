@@ -293,6 +293,8 @@ export const EN_REF_SETTINGS = {
   'settings.fields.hideCountry.desc': 'Your country of registration will not be visible on your profile',
   'settings.fields.displayCandidates.name': 'Display Candidates',
   'settings.fields.displayCandidates.desc': 'Shows upcoming songs that could improve your rating on your profile (when available)',
+  'settings.fields.mai2FriendPrompt.name': 'Ask to Become Friends After Playing Together',
+  'settings.fields.mai2FriendPrompt.desc': 'When off, the cabinet no longer shows the "become friends?" screen after you play with a stranger. It is hidden if either player turns this off.',
   'settings.fields.enableMusicRank.name': 'Enable Recommended Music Rank on Your Machine',
   'settings.fields.enableMusicRank.desc': 'If you have your own ranking, you can turn this off. It only affects your own machine',
   'settings.profile.picture': 'Profile Picture',

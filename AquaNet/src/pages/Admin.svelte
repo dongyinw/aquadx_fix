@@ -427,7 +427,7 @@
   }
 
   async function deleteCard() {
-    if (!cardDetail || cardDetail.card.isGhost || !await confirmDialog({ title: "删除卡片", message: `确定删除卡片 ${cardDetail.card.luid} 吗？`, confirmText: "删除", danger: true })) return
+    if (!cardDetail || cardDetail.card.isGhost || !await confirmDialog({ title: "删除卡片", message: `确定永久删除卡片 ${cardDetail.card.luid} 及卡片上的游戏存档吗？${cardDetail.user ? "绑定账号的存档保存在账号中，不受影响。" : ""}此操作无法撤销。`, confirmText: "删除", danger: true })) return
     try {
       await ADMIN.deleteCard(cardDetail.card.id)
       selectedCard = null

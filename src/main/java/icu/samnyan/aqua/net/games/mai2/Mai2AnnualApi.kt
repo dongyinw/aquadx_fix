@@ -27,6 +27,10 @@ import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.bind.annotation.RestController
 import java.security.SecureRandom
 import java.time.LocalDateTime
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+import java.time.format.ResolverStyle
 import java.util.Base64
 
 /** One account's use of the annual report of one year. */
@@ -62,13 +66,20 @@ interface Mai2AnnualReportRepo : JpaRepository<Mai2AnnualReport, Long> {
     fun countShareView(id: Long): Int
 }
 
-/** Whether the report is offered, for which year, and during which time (Beijing time, empty = no limit). */
+/**
+ * Whether the report is offered, for which year, and during which time (Beijing time, empty = no limit).
+ * [dataStart] and [dataEnd] are the first and last second of the plays it counts; empty = start / end of [year].
+ */
 data class Mai2AnnualConfig(
     val enabled: Boolean = false,
     val year: Int = 2026,
     val startDate: String = "",
     val endDate: String = "",
+    val dataStart: String = "",
+    val dataEnd: String = "",
 ) {
+    fun dataFrom() = dataStart.ifBlank { "$year-01-01 00:00:00" }
+    fun dataTo() = dataEnd.ifBlank { "$year-12-31 23:59:59" }
     fun isOpen(now: String) = enabled && (startDate.isBlank() || now >= startDate) && (endDate.isBlank() || now <= endDate)
 }
 
@@ -84,23 +95,35 @@ class Mai2AnnualService(
         private const val KEY = "mai2_annual_config"
         private val DATE_REGEX = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$""")
         private val log = LoggerFactory.getLogger(Mai2AnnualService::class.java)
+        private val DATE_FORMAT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss").withResolverStyle(ResolverStyle.STRICT)
+        private fun parseDate(date: String): LocalDateTime = try {
+            LocalDateTime.parse(date, DATE_FORMAT)
+        } catch (_: DateTimeParseException) {
+            400 - "日期不存在：$date"
+        }
         private fun now() = LocalDateTime.now(AnnouncementService.ZONE)
     }
 
     fun config(): Mai2AnnualConfig {
         val v = properties.findByPropertyKey(KEY)?.propertyValue?.split('|') ?: return Mai2AnnualConfig()
-        if (v.size != 4) return Mai2AnnualConfig()
-        return Mai2AnnualConfig(v[0] == "true", v[1].toIntOrNull() ?: 2026, v[2], v[3])
+        // Settings saved before the data period existed have 4 parts.
+        if (v.size != 4 && v.size != 6) return Mai2AnnualConfig()
+        return Mai2AnnualConfig(v[0] == "true", v[1].toIntOrNull() ?: 2026, v[2], v[3], v.getOrElse(4) { "" }, v.getOrElse(5) { "" })
     }
 
     fun saveConfig(next: Mai2AnnualConfig): Mai2AnnualConfig {
         if (next.year !in 2015..2100) 400 - "年份不正确"
-        for (date in listOf(next.startDate, next.endDate)) {
+        for (date in listOf(next.startDate, next.endDate, next.dataStart, next.dataEnd)) {
             if (date.isNotBlank() && !DATE_REGEX.matches(date)) 400 - "时间格式需要是 yyyy-MM-dd HH:mm:ss"
         }
         if (next.startDate.isNotBlank() && next.endDate.isNotBlank() && next.endDate < next.startDate) 400 - "结束时间不能早于开始时间"
+        val from = parseDate(next.dataFrom())
+        val to = parseDate(next.dataTo())
+        if (to < from) 400 - "数据结束时间不能早于数据开始时间"
+        if (to >= from.plusYears(1)) 400 - "数据采集范围最长为一年"
         val entry = properties.findByPropertyKey(KEY) ?: PropertyEntry(KEY, "")
-        entry.propertyValue = listOf(next.enabled, next.year, next.startDate, next.endDate).joinToString("|")
+        entry.propertyValue = listOf(next.enabled, next.year, next.startDate, next.endDate, next.dataStart, next.dataEnd)
+            .joinToString("|")
         properties.saveAndFlush(entry)
         return next
     }
@@ -121,21 +144,25 @@ class Mai2AnnualService(
         reports.findByAuIdAndYear(auId, year) ?: throw e
     }
 
-    private fun build(user: AquaNetUser, year: Int, shared: Boolean): Map<String, Any?> {
+    private fun build(user: AquaNetUser, config: Mai2AnnualConfig, shared: Boolean): Map<String, Any?> {
         val profile = repos.userData.findByCard(user.ghostCard) ?: (404 - "还没有舞萌 DX 游戏档案，去机台游玩一次吧")
         val logs = em.createQuery(
             """select p from Mai2UserPlaylog p where p.user.id = :uid
                and p.userPlayDate >= :since and p.userPlayDate < :until""",
             icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserPlaylog::class.java
-        ).setParameter("uid", profile.id).setParameter("since", "$year-01-01")
-            .setParameter("until", "${year + 1}-01-01").resultList
-        val stats = Mai2AnnualStats.compute(logs, profile.userName)
+        ).setParameter("uid", profile.id).setParameter("since", config.dataFrom())
+            // Play dates can end in ".0", so compare with the next second instead of "<= dataTo".
+            .setParameter("until", parseDate(config.dataTo()).plusSeconds(1).format(DATE_FORMAT)).resultList
+        val stats = Mai2AnnualStats.compute(logs, profile.userName,
+            YearMonth.from(parseDate(config.dataFrom())), YearMonth.from(parseDate(config.dataTo())))
         val extra = repos.userGeneralData.findByUser_Card_ExtId(user.ghostCard.extId)
             .associate { it.propertyKey to it.propertyValue }
         fun composition(key: String) = extra[key]?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
 
         return mapOf(
-            "year" to year,
+            "year" to config.year,
+            "dataStart" to config.dataFrom(),
+            "dataEnd" to config.dataTo(),
             "player" to mapOf("name" to profile.userName, "rating" to profile.playerRating, "highestRating" to profile.highestRating),
             "stats" to if (shared) stats.copy(shops = emptyList(), partners = emptyList()) else stats,
             "best35" to composition("recent_rating"),
@@ -146,7 +173,7 @@ class Mai2AnnualService(
     /** The player's own report; counted as a view unless an admin is previewing a closed activity. */
     fun report(user: AquaNetUser): Map<String, Any?> {
         val config = requireOpen(user)
-        val body = build(user, config.year, false)
+        val body = build(user, config, false)
         if (config.isOpen(AnnouncementService.now())) {
             row(user.auId, config.year)
             reports.countView(user.auId, config.year, now())
@@ -184,7 +211,7 @@ class Mai2AnnualService(
         val config = requireOpen(null)
         val row = reports.findByShareCode(code)?.takeIf { it.year == config.year } ?: (404 - "分享链接不存在或已关闭")
         val user = users.findById(row.auId).orElse(null) ?: (404 - "分享链接不存在或已关闭")
-        val body = build(user, row.year, true)
+        val body = build(user, config, true)
         reports.countShareView(row.id)
         return body + mapOf("message" to row.message, "shareCode" to code)
     }
@@ -258,18 +285,20 @@ class Mai2AnnualAdminApi(private val jwt: JWT, private val service: Mai2AnnualSe
     private fun admin(token: Str) = jwt.auth(token).also { if (!it.isAdmin) 403 - "Admin permission required" }
 
     @API("config")
-    @Doc("Switch and validity period of the annual report.", "Config")
+    @Doc("Switch, validity period and data period of the annual report.", "Config")
     fun config(@RP token: Str): Mai2AnnualConfig {
         admin(token)
         return service.config()
     }
 
     @API("save")
-    @Doc("Save the switch and validity period.", "Config")
+    @Doc("Save the switch, validity period and data period.", "Config")
     fun save(@RP token: Str, @RP enabled: Boolean, @RP year: Int, @RP(required = false) startDate: Str?,
-             @RP(required = false) endDate: Str?): Mai2AnnualConfig {
+             @RP(required = false) endDate: Str?, @RP(required = false) dataStart: Str?,
+             @RP(required = false) dataEnd: Str?): Mai2AnnualConfig {
         val actor = admin(token)
-        val config = service.saveConfig(Mai2AnnualConfig(enabled, year, startDate?.trim() ?: "", endDate?.trim() ?: ""))
+        val config = service.saveConfig(Mai2AnnualConfig(enabled, year, startDate?.trim() ?: "", endDate?.trim() ?: "",
+            dataStart?.trim() ?: "", dataEnd?.trim() ?: ""))
         service.logChange(actor.auId, config)
         return config
     }

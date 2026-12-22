@@ -256,11 +256,13 @@ export async function drawPoster(report: AnnualReport, data: Analysis, who: Pers
   box(60, 676, 960, 330)
   text("每月游玩次数", 96, 724, 30)
   const max = Math.max(1, ...s.months.map(m => m.plays))
+  // 12 months, or 13 when the data period starts in the middle of one.
+  const step = 888 / s.months.length
   s.months.forEach((m, i) => {
-    const x = 110 + i * 74, h = m.plays / max * 170
+    const x = 110 + i * step, h = m.plays / max * 170
     box(x, 946 - h, 46, Math.max(h, 4), m.plays === max ? "#ff6fb0" : "#35b8d0")
     text(String(m.plays), x + 23, 924 - h, 20, "#eef6ff", 70, "center")
-    text(`${i + 1}月`, x + 23, 976, 20, "#a2b7cf", 70, "center")
+    text(`${m.month}月`, x + 23, 976, 20, "#a2b7cf", 70, "center")
   })
 
   box(60, 1030, 960, 130)

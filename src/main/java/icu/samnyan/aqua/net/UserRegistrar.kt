@@ -534,21 +534,45 @@ class AccountDeletionService(
         val log = logger()
     }
 
+    /** Deletes the save data of every game stored on this card. Returns the names of its diva screenshots. */
+    private fun deleteGameData(card: Card): List<String> {
+        val divaScreenshots = deleteDiva(card)
+
+        // These refer to the player by card id only, so deleting the profile does not remove them.
+        mai2Circles.forgetPlayer(card.extId)
+        mai2FestaUsers.deleteByAimeExtId(card.extId)
+
+        mai2.userData.findByCard(card)?.let { mai2.userData.delete(it) }
+        chu3.userData.findByCard(card)?.let { chu3.userData.delete(it) }
+        ongeki.data.findByCard(card)?.let { ongeki.data.delete(it) }
+        wacca.user.findByCard(card)?.let { wacca.user.delete(it) }
+        chu3.userLoginBonus.deleteAll(chu3.userLoginBonus.findByUser(card.extId.toInt()))
+        return divaScreenshots
+    }
+
+    /**
+     * Deletes a physical card together with the save data stored on it. The save of a linked account is on the
+     * account's ghost card, so it stays.
+     */
+    @Transactional
+    fun deleteCardData(cardId: Long): AccountFileCleanup {
+        val card = cardRepo.findById(cardId).orElse(null) ?: (404 - "Card not found")
+        if (card.isGhost) 400 - "The ghost card can only be removed with its Net account"
+        val divaScreenshots = deleteGameData(card)
+        // The profiles refer to the card, so they have to be gone first.
+        cardRepo.flush()
+        cardRepo.delete(card)
+        cardRepo.flush()
+
+        log.info("Deleted card ${card.id} and its game data")
+        return AccountFileCleanup(null, card.extId, divaScreenshots)
+    }
+
     @Transactional
     fun deleteDatabaseData(auId: Long): AccountFileCleanup {
         val user = userRepo.findByAuId(auId) ?: (404 - "User not found")
         val ghostCard = user.ghostCard
-        val divaScreenshots = deleteDiva(ghostCard)
-
-        // These refer to the player by card id only, so deleting the profile does not remove them.
-        mai2Circles.forgetPlayer(ghostCard.extId)
-        mai2FestaUsers.deleteByAimeExtId(ghostCard.extId)
-
-        mai2.userData.findByCard(ghostCard)?.let { mai2.userData.delete(it) }
-        chu3.userData.findByCard(ghostCard)?.let { chu3.userData.delete(it) }
-        ongeki.data.findByCard(ghostCard)?.let { ongeki.data.delete(it) }
-        wacca.user.findByCard(ghostCard)?.let { wacca.user.delete(it) }
-        chu3.userLoginBonus.deleteAll(chu3.userLoginBonus.findByUser(ghostCard.extId.toInt()))
+        val divaScreenshots = deleteGameData(ghostCard)
 
         // Keep Hibernate's managed state consistent with the database-level ON DELETE SET NULL.
         // Hibernate 7 rejects the flush if a managed card still references the deleted user.
