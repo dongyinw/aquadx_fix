@@ -9,6 +9,7 @@ import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.ongeki.model.OngekiUpsertUserAll
 import icu.samnyan.aqua.sega.ongeki.model.UserData
 import icu.samnyan.aqua.sega.ongeki.model.UserGeneralData
+import icu.samnyan.aqua.sega.ongeki.model.UserPlaylog
 import icu.samnyan.aqua.sega.ongeki.model.UserRegions
 
 
@@ -22,7 +23,7 @@ fun OngekiController.initUpsertAll() {
         })
     }
     
-    "UpsertUserAll" api@ {
+    "UpsertUserAll" { players.runManyLookups(uid) api@ {
         val all: OngekiUpsertUserAll = mapper.convert(data["upsertUserAll"]!!)
 
         // User data
@@ -37,14 +38,20 @@ fun OngekiController.initUpsertAll() {
             // Set eventWatchedDate with lastPlayDate, because client doesn't update it
             eventWatchedDate = oldUser?.lastPlayDate ?: ""
             cmEventWatchedDate = oldUser?.lastPlayDate ?: ""
-            db.data.save(this)
-        } ?: oldUser ?: return@api null
+        }?.let { db.data.save(it) } ?: oldUser ?: return@api null
+
+        // A cabinet that got no answer sends the same plays again.
+        fun key(p: UserPlaylog) = listOf(p.musicId, p.level, p.sortNumber, p.userPlayDate)
+        val stored = all.userPlaylogList?.takeIf { it.isNotEmpty() }?.let { plays ->
+            db.playlog.findByUserAndUserPlayDateIn(u, plays.map { it.userPlayDate }.toSet()).mapTo(HashSet(), ::key)
+        } ?: HashSet()
+        val newPlays = all.userPlaylogList?.filter { stored.add(key(it)) } ?: emptyList()
 
         // User region
         val region = data["regionId"]?.int ?: 0
 
         // Only save if it is a valid region and the user has played at least a song
-        if (region > 0 && all.userPlaylogList?.isNotEmpty() == true) {
+        if (region > 0 && newPlays.isNotEmpty()) {
             val region = db.regions.findByUserAndRegionId(u, region)?.apply {
                 playCount += 1
             } ?:UserRegions().apply {
@@ -83,7 +90,7 @@ fun OngekiController.initUpsertAll() {
             }
             
             // UserPlaylogList
-            userPlaylogList?.let { db.playlog.saveAll(it) }
+            db.playlog.saveAll(newPlays)
 
             // UserSessionlogList, UserJewelboostlogLost doesn't need to be saved for a private server
 
@@ -219,5 +226,5 @@ fun OngekiController.initUpsertAll() {
         u.card?.let { cardService.updateCardTimestamp(it, "ongeki") }
 
         null
-    }
+    } }
 }

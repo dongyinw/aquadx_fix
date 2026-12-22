@@ -7,6 +7,7 @@ import icu.samnyan.aqua.net.utils.simpleDescribe
 import icu.samnyan.aqua.sega.allnet.TokenChecker
 import icu.samnyan.aqua.sega.general.GameMusicPopularity
 import icu.samnyan.aqua.sega.general.MeowApi
+import icu.samnyan.aqua.sega.general.PlayerTx
 import icu.samnyan.aqua.sega.general.RequestContext
 import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.sega.maimai2.Maimai2ServletController
@@ -29,6 +30,7 @@ class OngekiController(
     val pop: GameMusicPopularity,
     val cardService: CardService,
     val features: FeatureSwitches,
+    val players: PlayerTx,
 ): MeowApi(
     { _, resp -> if (resp is String) resp else mapper.write(resp) },
     @OptIn(ExperimentalStdlibApi::class)

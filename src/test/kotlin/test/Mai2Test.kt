@@ -83,7 +83,7 @@ class Mai2Test : StringSpec({
 
     liveTest("UserLoginApi") {
         post("UserLoginApi", """{"userId":$userId,"accessCode":"$ACCESS_CODE","regionId":1,"placeId":291,"clientId":"$CLIENT_ID","dateTime":1711485182}""").let { (_, result) ->
-            result shouldBe """{"returnCode":1,"lastLoginDate":"2020-01-01 00:00:00.0","loginCount":1,"consecutiveLoginCount":0,"loginId":1,"Bearer":"meow","bearer":"meow"}""".jsonMap()
+            result shouldBe """{"returnCode":1,"lastLoginDate":"2020-01-01 00:00:00.0","loginCount":1,"consecutiveLoginCount":1,"loginId":1,"Bearer":"meow","bearer":"meow"}""".jsonMap()
         }
     }
 
@@ -113,7 +113,10 @@ class Mai2Test : StringSpec({
 
     liveTest("UserLoginApi2") {
         post("UserLoginApi", """{"userId":$userId,"accessCode":"$ACCESS_CODE","regionId":1,"placeId":291,"clientId":"$CLIENT_ID","dateTime":1711485182}""").let { (_, result) ->
-            result shouldBe """{"returnCode":1,"lastLoginDate":"2020-01-01 00:00:00.0","loginCount":1,"consecutiveLoginCount":0,"loginId":1,"Bearer":"meow","bearer":"meow"}""".jsonMap()
+            result["returnCode"] shouldBe 1
+            // The play above and this login are on different days.
+            result["loginCount"] shouldBe 2
+            result["consecutiveLoginCount"] shouldBe 1
         }    }
 
     liveTest("GetUserDataApi") {

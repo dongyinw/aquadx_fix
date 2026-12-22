@@ -9,6 +9,7 @@ import icu.samnyan.aqua.sega.chusan.handler.chusanInit
 import icu.samnyan.aqua.sega.chusan.model.Chu3Repos
 import icu.samnyan.aqua.sega.general.GameMusicPopularity
 import icu.samnyan.aqua.sega.general.MeowApi
+import icu.samnyan.aqua.sega.general.PlayerTx
 import icu.samnyan.aqua.sega.general.RequestContext
 import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.sega.util.BasicMapper
@@ -38,7 +39,8 @@ class ChusanController(
     val versionHelper: ChusanVersionHelper,
     val props: ChusanProps,
     val pop: GameMusicPopularity,
-    val chusan: Chusan
+    val chusan: Chusan,
+    val players: PlayerTx,
 ): MeowApi({ api, resp ->
     if (resp is String) resp
     else (if ("CM" in api  || api == "GetUserItemApi" ) cmMapper else mapper).write(resp)

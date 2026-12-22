@@ -53,6 +53,9 @@ class Maimai2ServletController(
     val tournament: Mai2TournamentService,
     val eventManagement: Mai2EventManagement,
     val festa: Mai2FestaService,
+    val players: PlayerTx,
+    val passMode: Mai2PassMode,
+    val logins: Mai2LoginService,
 ): MeowApi(
     serialize = { _, resp -> if (resp is String) resp else resp.toJson() },
     @kotlin.ExperimentalStdlibApi

@@ -25,7 +25,7 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
 
 private fun saver(db: TestDatabase) = UpsertUserAllHandler(BasicMapper(), mock(CardService::class.java), db.mai2,
-    mock(Mai2CircleService::class.java), mock(Mai2FestaService::class.java), testSwitches(), mock(Mai2GhostSeeder::class.java), db.transactions)
+    mock(Mai2CircleService::class.java), mock(Mai2FestaService::class.java), testSwitches(), mock(Mai2GhostSeeder::class.java), db.players)
 
 private fun UpsertUserAllHandler.save(extId: Long, all: Map<String, Any?>, plays: List<Map<String, Any>> = emptyList()) = handle(mapOf(
     "userId" to extId, "userPlaylogList" to plays, "upsertUserAll" to mapOf("userData" to listOf(mapOf("userName" to "TEST"))) + all,
@@ -52,6 +52,14 @@ class Mai2SaveTest : StringSpec({
         db.mai2.userGeneralData.findByUserAndPropertyKey(p, "favorite_music")?.propertyValue shouldBe "100"
     }
 
+    "a save does not lift a ban, whatever it says" {
+        db.player(306) { profile, _, _ -> profile.banState = 2 }
+        saver(db).save(306, emptyMap())
+        db.mai2.userData.findByCardExtId(306)!!.banState shouldBe 2
+        saver(db).save(306, mapOf("userData" to listOf(mapOf("userName" to "TEST", "banState" to 0))))
+        db.mai2.userData.findByCardExtId(306)!!.banState shouldBe 2
+    }
+
     "a play is stored once, however often and by which way it arrives" {
         val p = db.player(302)
         val old = "2026-12-13 10:00:00.0"
@@ -70,7 +78,7 @@ class Mai2SaveTest : StringSpec({
     "a save that fails leaves nothing behind and keeps the waiting plays" {
         db.player(303, name = "OLD")
         UploadUserPlaylogHandler.playBacklog[303] = listOf(UploadUserPlaylogHandler.BacklogEntry(0, Mai2UserPlaylog().apply { musicId = 1; userPlayDate = "x" }))
-        val handler = UpsertUserAllHandler(BasicMapper(), mock(CardService::class.java) { throw IllegalStateException("broken") }, db.mai2, mock(Mai2CircleService::class.java), mock(Mai2FestaService::class.java), testSwitches(), mock(Mai2GhostSeeder::class.java), db.transactions)
+        val handler = UpsertUserAllHandler(BasicMapper(), mock(CardService::class.java) { throw IllegalStateException("broken") }, db.mai2, mock(Mai2CircleService::class.java), mock(Mai2FestaService::class.java), testSwitches(), mock(Mai2GhostSeeder::class.java), db.players)
         shouldThrow<IllegalStateException> { handler.save(303, mapOf("userCourseList" to listOf(mapOf("courseId" to 4)))) }
         db.mai2.userData.findByCardExtId(303)?.userName shouldBe "OLD"
         db.mai2.userCourse.findByUser_Card_ExtId(303) shouldBe emptyList()

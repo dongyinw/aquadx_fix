@@ -1,5 +1,6 @@
 package test
 
+import ext.jsonMap
 import ext.toJson
 import icu.samnyan.aqua.net.games.mai2.Mai2SocialService
 import icu.samnyan.aqua.net.games.mai2.Maimai2
@@ -7,6 +8,8 @@ import icu.samnyan.aqua.net.games.mai2.circle.Mai2CircleService
 import icu.samnyan.aqua.net.games.mai2.festa.Mai2FestaService
 import icu.samnyan.aqua.sega.general.model.GameEncryptionKey
 import icu.samnyan.aqua.sega.maimai2.Mai2EventManagement
+import icu.samnyan.aqua.sega.maimai2.Mai2LoginService
+import icu.samnyan.aqua.sega.maimai2.Mai2PassMode
 import icu.samnyan.aqua.sega.maimai2.Mai2TournamentService
 import icu.samnyan.aqua.sega.maimai2.Maimai2ServletController
 import icu.samnyan.aqua.sega.maimai2.handler.*
@@ -36,6 +39,7 @@ class Mai2RoutingTest : StringSpec({
         mock(GetUserCharacterHandler::class.java), mock(GetGameRankingHandler::class.java), db.mai2, mock(Maimai2::class.java),
         mock(Mai2CircleService::class.java), mock(Mai2SocialService::class.java), mock(Mai2TournamentService::class.java),
         mock(Mai2EventManagement::class.java), mock(Mai2FestaService::class.java),
+        db.players, Mai2PassMode(db.mai2, db.players), Mai2LoginService(db.mai2, db.players),
     )
     val request = mock(HttpServletRequest::class.java)
     db.mai2.gameData.mai2GameEncryption = emptyList()
@@ -69,9 +73,17 @@ class Mai2RoutingTest : StringSpec({
         ), request)
         buy(1); buy(2)
         db.mai2.userCharge.findByUser_Card_ExtId(401).single().let { it.chargeId shouldBe 3; it.stock shouldBe 2; it.validDate shouldBe "2027-03-13 04:00:00" }
+        fun code(userId: Long, stock: Int = 1) = (controller.handle("UpsertUserChargelogApi",
+            mapOf("userId" to userId, "userCharge" to mapOf("chargeId" to 3, "stock" to stock)), request) as String).jsonMap()["returnCode"]
         // A guest has no profile to store it in, but the purchase must still go through.
-        (controller.handle("UpsertUserChargelogApi", mapOf("userId" to 999, "userCharge" to mapOf("chargeId" to 3, "stock" to 1)), request) as String)
-            .contains("\"returnCode\":1") shouldBe true
+        code(281474976710657L) shouldBe 1
+        // The cabinet takes the credits after a success, so there is none for a ticket that was not stored.
+        code(999) shouldBe 0
+        code(401, stock = 0) shouldBe 0
+        db.mai2.userCharge.findByUser_Card_ExtId(401).single().stock shouldBe 2
+        // The credit ended early: the next login finds the unused ticket.
+        (controller.handle("GetUserChargeApi", mapOf("userId" to 401), request) as String).jsonMap()["userChargeList"]
+            .let { (it as List<*>).single() as Map<*, *> }["stock"] shouldBe 2
     }
 
     "a hundred players finishing at once do not disturb the waiting plays" {

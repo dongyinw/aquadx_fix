@@ -4,14 +4,11 @@ package icu.samnyan.aqua.sega.maimai2
 
 import ext.*
 import icu.samnyan.aqua.sega.general.model.CardStatus
+import icu.samnyan.aqua.sega.maimai2.handler.UpsertUserAllHandler
 import icu.samnyan.aqua.sega.maimai2.model.UserRivalMusic
 import icu.samnyan.aqua.sega.maimai2.model.UserRivalMusicDetail
-import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2ItemKind
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserCharge
-import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserGeneralData
-import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserItem
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserKaleidx
-import icu.samnyan.aqua.sega.maimai2.model.userdata.UserRegions
 import org.springframework.data.domain.PageRequest
 
 private val ghostServed = Mai2GhostServed()
@@ -20,8 +17,6 @@ private val eventCache = Mai2EventCache()
 
 fun Maimai2ServletController.initApis() {
     val log = logger()
-    val magicalPassStoreKey = "aquadx.magical_pass"
-    val magicalPassTicketStoreKey = "aquadx.magical_pass_ticket"
 
     // APIs with a handler class of their own. They are registered here like all others, so that the encrypted (hashed)
     // endpoint names work for them too.
@@ -104,40 +99,16 @@ fun Maimai2ServletController.initApis() {
     }
 
     "GetGameSellingPassPack" static {
-        val gameSellingPassPackList = listOf(
+        val gameSellingPassPackList = Mai2MagicalPass.SELLING_PACKS.entries.mapIndexed { i, (packId, day) ->
             mapOf(
-                "id" to 1,
-                "passPackId" to 7001,
-                "startDate" to "2026-09-16 07:00:00.0",
+                "id" to i + 1,
+                "passPackId" to packId,
+                "startDate" to "$day 07:00:00.0",
                 "endDate" to "2099-01-01 00:00:00.0",
-                "noticeStartDate" to "2026-09-16 07:00:00.0",
-                "noticeEndDate" to "2099-01-01 00:00:00.0"
-            ),
-            mapOf(
-                "id" to 2,
-                "passPackId" to 7002,
-                "startDate" to "2026-09-16 07:00:00.0",
-                "endDate" to "2099-01-01 00:00:00.0",
-                "noticeStartDate" to "2026-09-16 07:00:00.0",
-                "noticeEndDate" to "2099-01-01 00:00:00.0"
-            ),
-            mapOf(
-                "id" to 3,
-                "passPackId" to 7003,
-                "startDate" to "2026-09-16 07:00:00.0",
-                "endDate" to "2099-01-01 00:00:00.0",
-                "noticeStartDate" to "2026-09-16 07:00:00.0",
-                "noticeEndDate" to "2099-01-01 00:00:00.0"
-            ),
-            mapOf(
-                "id" to 4,
-                "passPackId" to 2000001,
-                "startDate" to "2026-09-19 07:00:00.0",
-                "endDate" to "2099-01-01 00:00:00.0",
-                "noticeStartDate" to "2026-09-19 07:00:00.0",
+                "noticeStartDate" to "$day 07:00:00.0",
                 "noticeEndDate" to "2099-01-01 00:00:00.0"
             )
-        )
+        }
         mapOf("length" to gameSellingPassPackList.size, "gameSellingPassPackList" to gameSellingPassPackList)
     }
 
@@ -208,33 +179,7 @@ fun Maimai2ServletController.initApis() {
         res
     }
 
-    "UserLogin" {
-        val d = db.userData.findByCardExtId(uid)
-
-        val res = mutableMapOf(
-            "returnCode" to 1, "loginCount" to 1,
-            "lastLoginDate" to "2020-01-01 00:00:00.0",
-            "consecutiveLoginCount" to 0, "loginId" to 1,
-            "Bearer" to "meow", "bearer" to "meow"
-        )
-
-        // Get regionId from request
-        val region = data["regionId"] as? Int
-
-        // Only save if it is a valid region and the user has played at least a song
-        if (region != null && region > 0 && d != null) {
-            val region = db.userRegions.findByUserAndRegionId(d, region)?.apply {
-                playCount += 1
-            } ?: UserRegions().apply {
-                user = d
-                regionId = region
-            }
-            db.userRegions.save(region)
-            // d.card?.let { cardService.updateCardTimestamp(it, "mai2") } // TODO: why save regions on login?
-        }
-
-        res
-    }
+    "UserLogin" { logins.login(uid, data["regionId"] as? Int) }
 
     "GetUserShopStock" {
         val shopItemIdList = data["shopItemIdList"] as List<*>
@@ -272,7 +217,7 @@ fun Maimai2ServletController.initApis() {
     "GetUserPass" {
         val user = db.userData.findByCardExtId(uid)
         val passList = user?.let {
-            db.userGeneralData.findByUserAndPropertyKey(it, magicalPassStoreKey)
+            db.userGeneralData.findByUserAndPropertyKey(it, Mai2MagicalPass.STORE_KEY)
                 ?.propertyValue?.jsonArray()
         } ?: emptyList()
         mapOf("length" to passList.size, "userId" to uid, "userPassList" to passList)
@@ -281,80 +226,15 @@ fun Maimai2ServletController.initApis() {
     "GetUserTicketLimitDate" {
         val user = db.userData.findByCardExtId(uid)
         val ticketLimitDateList = user?.let {
-            db.userGeneralData.findByUserAndPropertyKey(it, magicalPassTicketStoreKey)
+            db.userGeneralData.findByUserAndPropertyKey(it, Mai2MagicalPass.TICKET_STORE_KEY)
                 ?.propertyValue?.jsonArray()
         } ?: emptyList()
         mapOf("length" to ticketLimitDateList.size, "userTicketLimitDateList" to ticketLimitDateList)
     }
 
-    "UserPassModeEnter" static { mapOf("returnCode" to 1) }
-
-    "UpsertUserPassMode" {
-        val requestedPasses = ((data["userPassList"] as? List<*>)
-            ?.mapNotNull { it as? Map<*, *> }
-            ?: emptyList()).ifEmpty {
-            listOf(mapOf("passTypeId" to 2, "passPackId" to 7001, "passCharaId" to 700107, "mapId" to 0))
-        }
-
-        val period = Mai2MagicalPass.newPeriod()
-        // Pass type (gold/rainbow) and pack are chosen independently in game, so keep what the client sent.
-        val userPassList = requestedPasses.map { pass ->
-            fun number(key: String, fallback: Int) = (pass[key] as? Number)?.toInt() ?: fallback
-            mapOf(
-                "passTypeId" to number("passTypeId", 2),
-                "passPackId" to number("passPackId", 7001),
-                "passCharaId" to number("passCharaId", 700107),
-                "mapId" to number("mapId", 0),
-                "startDate" to period.startDate,
-                "endDate" to period.endDate
-            )
-        }
-
-        val ticketLimitDateList = listOf(
-            mapOf(
-                "itemId" to Mai2MagicalPass.TICKET_ITEM_ID,
-                "limitDate" to period.endDate,
-                "lastUsedDate" to ""
-            )
-        )
-
-        var awardedTicketStock = 0
-        db.userData.findByCardExtId(uid)?.let { user ->
-            val passData = db.userGeneralData.findByUserAndPropertyKey(user, magicalPassStoreKey)
-                ?: Mai2UserGeneralData().apply {
-                    this.user = user
-                    propertyKey = magicalPassStoreKey
-                }
-            passData.propertyValue = userPassList.toJson()
-            db.userGeneralData.save(passData)
-
-            val ticket = db.userItem.findByUserAndItemKindAndItemId(user, Mai2ItemKind.ticket.id, Mai2MagicalPass.TICKET_ITEM_ID)
-                ?: Mai2UserItem().apply {
-                    this.user = user
-                    itemKind = Mai2ItemKind.ticket.id
-                    itemId = Mai2MagicalPass.TICKET_ITEM_ID
-                }
-            ticket.stock += Mai2MagicalPass.TICKETS_PER_PASS
-            ticket.isValid = true
-            awardedTicketStock = ticket.stock
-            db.userItem.save(ticket)
-
-            val ticketData = db.userGeneralData.findByUserAndPropertyKey(user, magicalPassTicketStoreKey)
-                ?: Mai2UserGeneralData().apply {
-                    this.user = user
-                    propertyKey = magicalPassTicketStoreKey
-                }
-            ticketData.propertyValue = ticketLimitDateList.toJson()
-            db.userGeneralData.save(ticketData)
-        }
-
-        mapOf(
-            "returnCode" to 1,
-            "userPassList" to userPassList,
-            "userItemList" to listOf(mapOf("itemKind" to Mai2ItemKind.ticket.id, "itemId" to Mai2MagicalPass.TICKET_ITEM_ID, "stock" to awardedTicketStock, "isValid" to true)),
-            "userTicketLimitDateList" to ticketLimitDateList
-        )
-    }
+    "UserPassModeEnter" { passMode.enter(uid, data) }
+    "UpsertUserPassMode" { passMode.buy(uid, data) }
+    "UserPassModeExit" { passMode.exit(uid, data) }
 
     // Empty List Handlers
     // Real players' ghosts for friend battle; the client fills the rest with NPCs.
@@ -540,10 +420,17 @@ fun Maimai2ServletController.initApis() {
     ) }
 
     // Recommendation
-    "GetUserRecommendRateMusic" { mapOf(
-        "userId" to uid,
-        "userRecommendRateMusicIdList" to empty // TODO
-    ) }
+    "GetUserRecommendRateMusic" {
+        val best = db.userGeneralData.findByUser_Card_ExtIdAndPropertyKeyIn(uid, listOf("recent_rating", "recent_rating_new"))
+            .associate { it.propertyKey to Mai2RateRecommend.parseList(it.propertyValue) }
+        val scores = db.userMusicDetail.findByUser_Card_ExtId(uid).map { Mai2RateRecommend.Score(it.musicId, it.level, it.achievement) }
+        mapOf(
+            "userId" to uid,
+            "userRecommendRateMusicIdList" to Mai2RateRecommend.pick(
+                net.musicMapping, scores, best["recent_rating"].orEmpty(), best["recent_rating_new"].orEmpty()
+            )
+        )
+    }
 
     "GetUserRecommendSelectMusic" {
         val user = db.userData.findByCard_ExtId(uid) ?: (404 - "User not found")
@@ -588,18 +475,26 @@ fun Maimai2ServletController.initApis() {
     "GetGameMapAreaCondition" static { """{"returnCode":1, "apiName":"com.sega.maimai2servlet.api.GetGameMapAreaConditionApi"}""" }
     // A ticket bought with credits: {userId, userChargelog, userCharge: {chargeId, stock, purchaseDate, validDate}}
     // The stock counts the ticket as unused; the save at the end of the credit (UpsertUserAll) takes it off again.
-    // If the credit never gets that far, the player still has the ticket at the next login.
+    // If the credit never gets that far, GetUserCharge returns the ticket at the next login, and the cabinet uses it
+    // by itself instead of offering tickets for sale. The cabinet takes the credits only after a success, so whatever
+    // is not stored must not be answered with one.
     "UpsertUserChargelog" {
-        val charge = data["userCharge"] as? Map<*, *>
-        val ticketId = (charge?.get("chargeId") as? Number)?.toInt() ?: 0
-        if (charge != null && ticketId > 0) db.userData.findByCardExtId(uid)?.let { user ->
-            val row = db.userCharge.findByUserAndChargeId(user, ticketId)
-                ?: Mai2UserCharge().apply { this.user = user; chargeId = ticketId }
-            db.userCharge.save(row.apply {
-                stock = (charge["stock"] as? Number)?.toInt()?.coerceAtLeast(0) ?: 0
-                purchaseDate = charge["purchaseDate"]?.toString() ?: ""
-                validDate = charge["validDate"]?.toString() ?: ""
-            })
+        // Guests have no save, so there is nothing to give back later.
+        if (!UpsertUserAllHandler.isGuest(uid)) {
+            val charge = data["userCharge"] as? Map<*, *> ?: (400 - "Invalid userCharge")
+            fun number(key: String) = (charge[key] as? Number)?.toInt()?.takeIf { it > 0 } ?: (400 - "Invalid $key")
+            val ticketId = number("chargeId")
+            val bought = number("stock")
+            players.run(uid) {
+                val user = db.userData.findByCardExtId(uid) ?: (404 - "User not found")
+                val row = db.userCharge.findByUserAndChargeId(user, ticketId)
+                    ?: Mai2UserCharge().apply { this.user = user; chargeId = ticketId }
+                db.userCharge.save(row.apply {
+                    stock = bought
+                    purchaseDate = charge["purchaseDate"]?.toString() ?: ""
+                    validDate = charge["validDate"]?.toString() ?: ""
+                })
+            }
         }
         """{"returnCode":1, "apiName":"com.sega.maimai2servlet.api.UpsertUserChargelogApi"}"""
     }

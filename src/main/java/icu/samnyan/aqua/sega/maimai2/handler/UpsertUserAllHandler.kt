@@ -8,6 +8,7 @@ import ext.unique
 import icu.samnyan.aqua.net.Feature
 import icu.samnyan.aqua.net.FeatureSwitches
 import icu.samnyan.aqua.sega.general.BaseHandler
+import icu.samnyan.aqua.sega.general.PlayerTx
 import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.general.service.CardService
 import icu.samnyan.aqua.net.games.mai2.circle.Mai2CircleService
@@ -29,8 +30,6 @@ import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserRate
 import icu.samnyan.aqua.sega.util.BasicMapper
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Component
-import org.springframework.transaction.PlatformTransactionManager
-import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * @author samnyan (privateamusement@protonmail.com)
@@ -44,17 +43,8 @@ class UpsertUserAllHandler(
     val festa: Mai2FestaService,
     val features: FeatureSwitches,
     val ghostSeeder: Mai2GhostSeeder,
-    txManager: PlatformTransactionManager,
+    val players: PlayerTx,
 ) : BaseHandler {
-    private val tx = TransactionTemplate(txManager)
-
-    /**
-     * A cabinet that got no answer in time sends the save again while the first one may still be running. Both change
-     * the same rows, which newer MariaDB versions refuse ("Record has changed since last read"), so saves of one
-     * player wait for each other. Players share locks to keep their number fixed.
-     */
-    private val locks = Array(256) { Any() }
-
     @Throws(JacksonException::class)
     override fun handle(request: Map<String, Any>): Any? {
         val upload = mapper.convert(request, Mai2UpsertUserAll::class.java)
@@ -62,12 +52,12 @@ class UpsertUserAllHandler(
         val req = upload.upsertUserAll
 
         // If user is guest, just return OK response.
-        if ((userId and 281474976710657L) == 281474976710657L) return SUCCESS
+        if (isGuest(userId)) return SUCCESS
 
         // Everything the player must not lose is saved completely or, if a part fails, not at all, so a save the
         // cabinet sends again starts from a clean state.
         val backlog = playBacklog[userId]
-        val u = synchronized(locks[userId.mod(locks.size)]) { tx.execute { save(userId, upload, backlog.orEmpty()) } }
+        val u = players.run(userId) { save(userId, upload, backlog.orEmpty()) }
         // Only now: after a failed save the plays have to be there for the next try.
         if (backlog != null) playBacklog.remove(userId, backlog)
 
@@ -80,7 +70,7 @@ class UpsertUserAllHandler(
             festa.applyUpload(userId, req.userFestaUpdateData, req.userResultFestaUpdateData, u.playCount, u.lastPlaceId)
         }
         // The cabinet uploads its complete activity lists, so they replace what is stored.
-        req.userActivityList?.let { attempt("activity", userId) { tx.executeWithoutResult { _ -> replaceActivity(u, it) } } }
+        req.userActivityList?.let { attempt("activity", userId) { players.run(userId) { replaceActivity(u, it) } } }
         // The plays of this credit are saved now, so friend battle opponents can use them straight away.
         attempt("ghosts", userId) { ghostSeeder.refreshPlayer(u.id) }
 
@@ -98,6 +88,8 @@ class UpsertUserAllHandler(
             id = userData?.id ?: 0
             card = userData?.card ?: cardService.getCardByExtId(userId) ?: (404 - "User not found")
             isNetMember = 1
+            // Never part of an upload, only the administrators change it
+            banState = userData?.banState ?: 0
 
             userData?.let { current -> keepCurrentCollectionIfUploadReset(this, current) }
 
@@ -287,6 +279,9 @@ class UpsertUserAllHandler(
     }
 
     companion object {
+        private const val GUEST_BITS = 281474976710657L
+        fun isGuest(userId: Long) = (userId and GUEST_BITS) == GUEST_BITS
+
         /** A name whose UTF-8 bytes were read as Latin-1, or null when [name] is not one (or not a valid name even then). */
         fun decodeUsername(name: String): String? {
             if (name.any { it.code > 0xFF }) return null

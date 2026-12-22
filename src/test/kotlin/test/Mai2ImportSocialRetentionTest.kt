@@ -141,8 +141,10 @@ private class SocialImportFixture : AutoCloseable {
 class Mai2ImportSocialRetentionTest : StringSpec({
     "import updates the same profile and preserves friends, requests and both sides' rival IDs" {
         SocialImportFixture().use { f ->
+            f.current.banState = 2
             f.importData()
             f.current.id shouldBe 649
+            f.current.banState shouldBe 2
             f.current.card shouldBe f.card
             f.current.playerRating shouldBe 15742
             f.scalar("SELECT name FROM profile WHERE id = 649") shouldBe "After"

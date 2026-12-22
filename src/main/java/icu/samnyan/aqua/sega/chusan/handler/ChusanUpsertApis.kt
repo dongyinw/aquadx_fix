@@ -9,6 +9,9 @@ import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.general.model.UserRecentRating
 import kotlinx.serialization.encodeToString
 
+/** What tells one play from another. The date has no fraction, but one could get lost in the database. */
+private fun UserPlaylog.playKey() = listOf(musicId, level, track, userPlayDate.withNano(0))
+
 @Suppress("UNCHECKED_CAST")
 fun ChusanController.upsertApiInit() {
     "UpsertUserChargelog" {
@@ -20,7 +23,7 @@ fun ChusanController.upsertApiInit() {
         """{"returnCode":"1"}"""
     }
 
-    "UpsertUserAll" api@ {
+    "UpsertUserAll" { players.runManyLookups(uid) api@ {
         val req = parsing { mapper.convert<Chu3UserAll>(data["upsertUserAll"]!!) }
 
         req.run {
@@ -38,10 +41,12 @@ fun ChusanController.upsertApiInit() {
                     userName.fromChusanUsername()
                 }
                 userNameEx = ""
+                // Never part of an upload, only the administrators change it
+                banState = oldUser?.banState ?: 0
 
                 // Names only change through the website while name review is on.
                 if (oldUser != null && chusan.features.enabled(Feature.NAME_REVIEW)) userName = oldUser.userName
-            }.also { db.userData.saveAndFlush(it) }
+            }.let { db.userData.saveAndFlush(it) }
 
             // If the user was previously migrated to Minato, saving would mark them "migrated and then cleared".
             if (u.card?.status == CardStatus.MIGRATED_TO_MINATO) {
@@ -49,8 +54,15 @@ fun ChusanController.upsertApiInit() {
                 us.cardRepo.save(u.card!!)
             }
 
+            // A cabinet that got no answer sends the same plays again.
+            val stored = userPlaylogList?.takeIf { it.isNotEmpty() }?.let { plays ->
+                db.userPlaylog.findByUserAndUserPlayDateIn(u, plays.map { it.userPlayDate }.toSet()).mapTo(HashSet()) { it.playKey() }
+            } ?: HashSet()
+            val isNewPlay = userPlaylogList?.map { stored.add(it.playKey()) } ?: emptyList()
+            val newPlays = userPlaylogList?.filterIndexed { i, _ -> isNewPlay[i] } ?: emptyList()
+
             // Only save if it is a valid region and the user has played at least a song
-            req.userPlaylogList?.firstOrNull()?.regionId?.let { rid ->
+            newPlays.firstOrNull()?.regionId?.let { rid ->
                 val region = db.userRegions.findByUserAndRegionId(u, rid)?.apply {
                     playCount += 1
                 } ?: UserRegions().apply {
@@ -104,7 +116,7 @@ fun ChusanController.upsertApiInit() {
             db.userMisc.save(misc)
 
             // Playlog
-            userPlaylogList?.let { db.userPlaylog.saveAll(it) }
+            db.userPlaylog.saveAll(newPlays)
             userNetBattlelogList?.let { db.netBattleLog.saveAll(it.mapApplyI { i ->
                 userPlaylogList?.getOrNull(i)?.let {
                     musicId = it.musicId
@@ -121,7 +133,7 @@ fun ChusanController.upsertApiInit() {
                     opponentUserName2 = opponentUserName2.fromChusanUsername()
                     opponentUserName3 = opponentUserName3.fromChusanUsername()
                 }
-            }) }
+            }.filterIndexed { i, _ -> isNewPlay.getOrElse(i) { true } }) }
 
             // List data
             userGameOption?.get(0)?.let { obj ->
@@ -221,5 +233,5 @@ fun ChusanController.upsertApiInit() {
         }
 
         """{"returnCode":1}"""
-    }
+    } }
 }

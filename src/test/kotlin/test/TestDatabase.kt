@@ -1,6 +1,7 @@
 package test
 
 import icu.samnyan.aqua.net.db.AquaNetUser
+import icu.samnyan.aqua.sega.general.PlayerTx
 import icu.samnyan.aqua.sega.general.model.Card
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserDetail
@@ -53,6 +54,7 @@ class TestDatabase : AutoCloseable {
     private val emf: EntityManagerFactory = factory.getObject()!!
     val em: EntityManager = SharedEntityManagerCreator.createSharedEntityManager(emf)
     val transactions = JpaTransactionManager(emf)
+    val players = PlayerTx(transactions, em)
     val repositories = JpaRepositoryFactory(em).apply {
         // Without Spring around it, a repository does not start its own transactions.
         addRepositoryProxyPostProcessor { proxy, _ ->
@@ -62,9 +64,12 @@ class TestDatabase : AutoCloseable {
 
     inline fun <reified R : Any> repo(): R = repositories.getRepository(R::class.java)
 
-    val mai2: Mai2Repos = Mai2Repos::class.primaryConstructor!!.let { new ->
+    val mai2: Mai2Repos = repos()
+
+    /** One of the classes that hold all repositories of a game. */
+    inline fun <reified R : Any> repos(): R = R::class.primaryConstructor!!.let { new ->
         new.callBy(new.parameters.associateWith {
-            if (it.type.jvmErasure == GameDataService::class) GAME_DATA else repositories.getRepository(it.type.jvmErasure.java)
+            if (it.type.jvmErasure == GameDataService::class) gameData else repositories.getRepository(it.type.jvmErasure.java)
         })
     }
 
@@ -92,7 +97,7 @@ class TestDatabase : AutoCloseable {
         source.destroy()
     }
 
-    private companion object {
-        val GAME_DATA by lazy { GameDataService() }
+    companion object {
+        val gameData by lazy { GameDataService() }
     }
 }

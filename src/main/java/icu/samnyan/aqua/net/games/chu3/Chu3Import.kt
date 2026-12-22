@@ -65,6 +65,9 @@ class Chu3Import(
 ) {
     override fun createEmpty() = Chu3DataExport()
     override val userDataRepo = repos.userData
+
+    override fun prepareImportedProfile(existing: Chu3UserData?, data: Chu3DataExport) =
+        data.userData.apply { banState = existing?.banState ?: 0 }
 }
 
 

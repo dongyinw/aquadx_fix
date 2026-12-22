@@ -1,5 +1,7 @@
 package test
 
+import icu.samnyan.aqua.sega.general.PlayerTx
+import jakarta.persistence.EntityManager
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.`when`
@@ -10,3 +12,5 @@ import org.springframework.transaction.support.SimpleTransactionStatus
 fun testTransactions(): PlatformTransactionManager = mock(PlatformTransactionManager::class.java).also {
     `when`(it.getTransaction(any())).thenAnswer { SimpleTransactionStatus() }
 }
+
+fun testPlayers() = PlayerTx(testTransactions(), mock(EntityManager::class.java))

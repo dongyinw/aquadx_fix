@@ -112,7 +112,7 @@ class Mai2Import(
     override fun prepareImportedProfile(existing: Mai2UserDetail?, data: Maimai2DataExport): Mai2UserDetail {
         data.userGeneralDataList = data.userGeneralDataList.filter { it.propertyKey != "favorite_rival" }
         if (existing == null) return data.userData
-        Mai2UserDetail::class.vars().filter { it.name !in setOf("id", "card") }.forEach { field ->
+        Mai2UserDetail::class.vars().filter { it.name !in setOf("id", "card", "banState") }.forEach { field ->
             field.set(existing, field.get(data.userData))
         }
         return existing

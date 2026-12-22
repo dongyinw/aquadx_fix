@@ -112,7 +112,9 @@ interface OgkUserMusicItemRepo : OngekiUserLinked<UserMusicItem> {
 
 interface OgkUserOptionRepo : OngekiUserLinked<UserOption>
 
-interface OgkUserPlaylogRepo : OngekiUserLinked<UserPlaylog>, GenericPlaylogRepo<UserPlaylog>
+interface OgkUserPlaylogRepo : OngekiUserLinked<UserPlaylog>, GenericPlaylogRepo<UserPlaylog> {
+    fun findByUserAndUserPlayDateIn(user: UserData, userPlayDates: Collection<String>): List<UserPlaylog>
+}
 
 interface OgkUserRivalRepo : OngekiUserLinked<UserRival>
 

@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.NoRepositoryBean
 import org.springframework.stereotype.Component
+import java.time.LocalDateTime
 import icu.samnyan.aqua.sega.util.GameDataService
 import icu.samnyan.aqua.sega.util.StaticRepo
 
@@ -132,6 +133,8 @@ interface Chu3UserMusicDetailRepo : Chu3UserLinked<UserMusicDetail>, GenericUser
 }
 
 interface Chu3UserPlaylogRepo : GenericPlaylogRepo<UserPlaylog>, Chu3UserLinked<UserPlaylog> {
+    fun findByUserAndUserPlayDateIn(user: Chu3UserData, userPlayDates: Collection<LocalDateTime>): List<UserPlaylog>
+
     fun findByUser_Card_ExtIdAndLevelNot(extId: Long, levelNot: Int, page: Pageable): List<UserPlaylog>
 
     fun findByUser_Card_ExtIdAndMusicIdAndLevel(extId: Long, musicId: Int, level: Int): List<UserPlaylog>
