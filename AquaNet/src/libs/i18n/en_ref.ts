@@ -115,6 +115,7 @@ export const EN_REF_GENERAL = {
   'navigation.annual': 'Annual Report',
   'navigation.photos': 'Photos',
   'navigation.claim': 'Claims',
+  'navigation.redeem': 'Redeem code',
   'navigation.admin': 'Admin',
   'navigation.settings': 'Settings',
   'navigation.cards': 'Cards',

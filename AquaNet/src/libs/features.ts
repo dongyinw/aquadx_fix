@@ -6,11 +6,12 @@ export interface FeatureFlags {
   rename: boolean
   customAvatar: boolean
   claim: boolean
+  redeem: boolean
   export: boolean
   nameReview: boolean
 }
 
-export const FEATURE_DEFAULTS: FeatureFlags = { rename: true, customAvatar: true, claim: true, export: true, nameReview: false }
+export const FEATURE_DEFAULTS: FeatureFlags = { rename: true, customAvatar: true, claim: true, redeem: true, export: true, nameReview: false }
 
 export const FEATURE_FLAGS = writable<FeatureFlags>({ ...FEATURE_DEFAULTS })
 

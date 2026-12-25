@@ -10,7 +10,7 @@ export interface NavItem {
   match: string[]
 }
 
-export function primaryNav(me: MikuNetUser | undefined, playedMai: boolean, recentGame: string, hasTournament = false, claimEnabled = true, annualOpen = false): NavItem[] {
+export function primaryNav(me: MikuNetUser | undefined, playedMai: boolean, recentGame: string, hasTournament = false, claimEnabled = true, annualOpen = false, redeemEnabled = true): NavItem[] {
   const items: (NavItem | false)[] = [
     { href: "/home", label: t("navigation.home"), icon: "solar:home-2-bold-duotone", match: ["/home", "/cards", "/setup"] },
     { href: `/ranking/${recentGame}`, label: t("navigation.rankings"), icon: "solar:ranking-bold-duotone", match: ["/ranking"] },
@@ -23,6 +23,7 @@ export function primaryNav(me: MikuNetUser | undefined, playedMai: boolean, rece
     // Everyone can view their pass; only admins get the issue button on the page.
     !!me && { href: "/pass", label: t("navigation.pass"), icon: "solar:ticket-bold-duotone", match: ["/pass"] },
     playedMai && claimEnabled && { href: "/claim", label: t("navigation.claim"), icon: "solar:hand-money-bold-duotone", match: ["/claim"] },
+    playedMai && redeemEnabled && { href: "/redeem", label: t("navigation.redeem"), icon: "solar:gift-bold-duotone", match: ["/redeem"] },
     playedMai && { href: "/pictures", label: t("navigation.photos"), icon: "solar:gallery-bold-duotone", match: ["/pictures"] },
     !!me?.isAdmin && { href: "/admin", label: t("navigation.admin"), icon: "solar:shield-user-bold-duotone", match: ["/admin"] },
   ]

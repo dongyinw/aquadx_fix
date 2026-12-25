@@ -13,6 +13,7 @@ enum class Feature(val key: String, val label: String, val offMessage: String, v
     NAME_REVIEW("nameReview", "游戏名称审核", "", defaultOn = false),
     CUSTOM_AVATAR("customAvatar", "上传 / 使用自定义头像", "管理员已关闭自定义头像"),
     CLAIM("claim", "创哥理赔", "管理员已关闭创哥理赔"),
+    REDEEM("redeem", "兑换码兑换", "管理员已关闭兑换码功能"),
     EXPORT("export", "数据导出", "管理员已关闭数据导出"),
     MAI2_FESTA("mai2Festa", "舞萌 Festa", "管理员未开启 Festa", defaultOn = false),
 }

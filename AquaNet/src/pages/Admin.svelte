@@ -12,6 +12,8 @@
   import FeatureSwitchAdmin from "../components/admin/FeatureSwitchAdmin.svelte"
   import FestaAdmin from "../components/admin/FestaAdmin.svelte"
   import AnnualAdmin from "../components/admin/AnnualAdmin.svelte"
+  import RedeemAdmin from "../components/admin/RedeemAdmin.svelte"
+  import CollectablePicker from "../components/admin/CollectablePicker.svelte"
   import NameReviewAdmin from "../components/admin/NameReviewAdmin.svelte"
   import Icon from "../components/ui/Icon.svelte"
   import PageHeader from "../components/ui/PageHeader.svelte"
@@ -21,7 +23,8 @@
   import { toast } from "../libs/toast"
   import { fmtAchievement } from "../libs/scoring"
   import { ADMIN, TOURNAMENT_GAMES, USER } from "../libs/sdk"
-  import type { TournamentGame } from "../libs/sdk"
+  import type { GrantItem, TournamentGame } from "../libs/sdk"
+  import { kindName } from "../libs/redeem"
   import type {
     AdminCardDetail,
     AdminCardGame,
@@ -33,9 +36,9 @@
   } from "../libs/generalTypes"
 
   type View = "users" | "cards"
-  type Section = "overview" | "tournaments" | "events" | "announcements" | "circles" | "festa" | "claims" | "bind" | "ghosts" | "switches" | "nameReview" | "annual" | View
+  type Section = "overview" | "tournaments" | "events" | "announcements" | "circles" | "festa" | "claims" | "bind" | "ghosts" | "switches" | "nameReview" | "annual" | "redeem" | View
   // Sections that manage their own data and have no user / card list to refresh.
-  const selfManaged: Section[] = ["overview", "tournaments", "events", "announcements", "circles", "festa", "claims", "bind", "ghosts", "switches", "nameReview", "annual"]
+  const selfManaged: Section[] = ["overview", "tournaments", "events", "announcements", "circles", "festa", "claims", "bind", "ghosts", "switches", "nameReview", "annual", "redeem"]
   type ManagedGame = "mai2" | "chu3" | "ongeki"
 
   USER.ensureLoggedIn()
@@ -70,9 +73,7 @@
   let gameValue = ""
   let cardMaiField = "userName"
   let cardMaiValue = ""
-  let itemKind = 3
-  let itemId = 0
-  let itemAmount = 1
+  let granting = false
   let newKeychip = ""
   let cardsExpanded = false
   // Tournaments are managed per game.
@@ -84,6 +85,13 @@
     bindCardId = card
     bindUsername = user
     section = "bind"
+  }
+
+  // The redeem tab, optionally pre-filled from a user page.
+  let redeemUsername = ""
+  function openRedeem(user: string) {
+    redeemUsername = user
+    section = "redeem"
   }
 
   const gameLabels: Record<ManagedGame, string> = { mai2: "舞萌 DX", chu3: "中二节奏", ongeki: "音击" }
@@ -347,25 +355,31 @@
     }
   }
 
-  async function grantItem() {
+  async function grantItem(item: GrantItem) {
     if (!userDetail) return
+    granting = true
     try {
-      await ADMIN.grantItem(userDetail.user.auId, "mai2", Number(itemKind), Number(itemId), Number(itemAmount))
+      await ADMIN.grantItem(userDetail.user.auId, "mai2", item.kind, item.id, item.amount)
       await openUser(selectedUser!)
-      notice = "物品已发放"
+      notice = `已发放 ${kindName(item.kind)} ${item.name ?? item.id}`
     } catch (e) {
       fail(e)
+    } finally {
+      granting = false
     }
   }
 
-  async function grantCardItem() {
+  async function grantCardItem(item: GrantItem) {
     if (!cardDetail) return
+    granting = true
     try {
-      await ADMIN.grantCardItem(cardDetail.card.id, "mai2", Number(itemKind), Number(itemId), Number(itemAmount))
+      await ADMIN.grantCardItem(cardDetail.card.id, "mai2", item.kind, item.id, item.amount)
       await openCard(selectedCard!)
-      notice = "物品已发放"
+      notice = `已发放 ${kindName(item.kind)} ${item.name ?? item.id}`
     } catch (e) {
       fail(e)
+    } finally {
+      granting = false
     }
   }
 
@@ -479,6 +493,7 @@
     { id: "festa", label: "Festa 管理", icon: "solar:flag-bold-duotone" },
     { id: "ghosts", label: "友人对战", icon: "solar:ghost-bold-duotone" },
     { id: "claims", label: "理赔记录", icon: "solar:hand-money-bold-duotone" },
+    { id: "redeem", label: "兑换码与发放", icon: "solar:gift-bold-duotone" },
     { id: "nameReview", label: "名称审核", icon: "solar:user-check-rounded-bold-duotone" },
     { id: "annual", label: "年度报告", icon: "solar:calendar-mark-bold-duotone" },
     { id: "switches", label: "功能开关", icon: "solar:tuning-2-bold-duotone" },
@@ -532,6 +547,8 @@
     {#key `${bindCardId}|${bindUsername}`}<BindCardAdmin cardId={bindCardId} username={bindUsername} />{/key}
     {:else if section === "ghosts"}
     <GhostPoolAdmin />
+    {:else if section === "redeem"}
+    {#key redeemUsername}<RedeemAdmin username={redeemUsername} />{/key}
     {:else if section === "nameReview"}
     <NameReviewAdmin />
     {:else if section === "switches"}
@@ -717,13 +734,8 @@
           </section>
 
           <section class="card">
-            <div class="card-header"><div><h3>发放收藏品 / Ticket</h3><p>itemKind 12 为 Ticket</p></div></div>
-            <form class="grant-grid" on:submit|preventDefault={grantItem}>
-              <label class="field"><span class="field-label">类型</span><select bind:value={itemKind}><option value={1}>1 · Plate</option><option value={2}>2 · Title</option><option value={3}>3 · Icon</option><option value={11}>11 · Frame</option><option value={12}>12 · Ticket</option></select></label>
-              <label class="field"><span class="field-label">物品 ID</span><input type="number" min="0" bind:value={itemId} /></label>
-              <label class="field"><span class="field-label">数量</span><input type="number" min="1" max="1000000" bind:value={itemAmount} /></label>
-              <button class="btn-primary" type="submit"><Icon icon="solar:gift-bold-duotone" />发放</button>
-            </form>
+            <div class="card-header"><div><h3>发放收藏品 / Ticket</h3><p>点「发放」立即生效</p></div><button class="btn-sm" type="button" on:click={() => openRedeem(userDetail!.user.username)}>一次发放多个</button></div>
+            <CollectablePicker action="发放" icon="solar:gift-bold-duotone" busy={granting} on:pick={e => grantItem(e.detail)} />
             <div class="item-list">{#each userDetail.items.slice(0, 40) as item}<span class="badge mono">{item.itemKind}/{item.itemId} × {item.stock}</span>{:else}<span class="subtle">暂无物品记录</span>{/each}</div>
           </section>
 
@@ -836,12 +848,7 @@
 
           <section class="card">
             <div class="card-header"><div><h3>发放收藏品 / Ticket</h3><p>按当前卡片发放</p></div></div>
-            <form class="grant-grid" on:submit|preventDefault={grantCardItem}>
-              <label class="field"><span class="field-label">类型</span><select bind:value={itemKind}><option value={1}>1 · Plate</option><option value={2}>2 · Title</option><option value={3}>3 · Icon</option><option value={11}>11 · Frame</option><option value={12}>12 · Ticket</option></select></label>
-              <label class="field"><span class="field-label">物品 ID</span><input type="number" min="0" bind:value={itemId} /></label>
-              <label class="field"><span class="field-label">数量</span><input type="number" min="1" max="1000000" bind:value={itemAmount} /></label>
-              <button class="btn-primary" type="submit"><Icon icon="solar:gift-bold-duotone" />发放</button>
-            </form>
+            <CollectablePicker action="发放" icon="solar:gift-bold-duotone" busy={granting} on:pick={e => grantCardItem(e.detail)} />
             <div class="item-list">{#each cardDetail.items.slice(0, 40) as item}<span class="badge mono">{item.itemKind}/{item.itemId} × {item.stock}</span>{:else}<span class="subtle">暂无物品记录</span>{/each}</div>
           </section>
 
@@ -1148,12 +1155,6 @@
     align-items: end
     gap: 10px
 
-  .grant-grid
-    display: grid
-    grid-template-columns: 1.2fr 1fr 0.8fr auto
-    align-items: end
-    gap: 10px
-
   .toggles
     margin-top: 16px
 
@@ -1251,7 +1252,7 @@
     .stat-strip, .info-grid
       grid-template-columns: 1fr 1fr
 
-    .form-grid, .grant-grid
+    .form-grid
       grid-template-columns: 1fr
 
     .detail-head

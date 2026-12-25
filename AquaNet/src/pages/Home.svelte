@@ -138,6 +138,7 @@
         {#if gameProfiles?.mai2}
           <a class="tile" href="/friends"><span class="tile-icon tone-teal"><Icon icon="solar:users-group-two-rounded-bold-duotone" /></span><span class="tile-copy"><strong>好友与劲敌</strong><small>添加好友，设置游戏内劲敌</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
           {#if $FEATURE_FLAGS.claim}<a class="tile" href="/claim"><span class="tile-icon tone-gold"><Icon icon="solar:hand-money-bold-duotone" /></span><span class="tile-copy"><strong>创哥理赔</strong><small>服务异常时，自行补传成绩或修改舞里程</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>{/if}
+          {#if $FEATURE_FLAGS.redeem}<a class="tile" href="/redeem"><span class="tile-icon tone-violet"><Icon icon="solar:gift-bold-duotone" /></span><span class="tile-copy"><strong>兑换码</strong><small>输入兑换码，领取收藏品</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>{/if}
           <a class="tile" href="/circle"><span class="tile-icon tone-pink"><Icon icon="solar:users-group-rounded-bold-duotone" /></span><span class="tile-copy"><strong>圈子</strong><small>加入同好圈子，一起累积点数</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>
         {/if}
         <a class="tile" href="/pass"><span class="tile-icon tone-violet"><Icon icon="solar:ticket-bold-duotone" /></span><span class="tile-copy"><strong>Magical Pass</strong><small>{me.isAdmin ? "开通通行证，下载专属 Pass 图" : "查看通行证状态，下载专属 Pass 图"}</small></span><Icon class="arrow" icon="line-md:chevron-small-right" /></a>

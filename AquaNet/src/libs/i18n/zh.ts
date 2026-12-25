@@ -128,6 +128,7 @@ const zhGeneral: typeof EN_REF_GENERAL = {
   'navigation.annual': '年度报告',
   'navigation.photos': '照片',
   'navigation.claim': '创哥理赔',
+  'navigation.redeem': '兑换码',
   'navigation.admin': '管理',
   'navigation.settings': '设置',
   'navigation.cards': '卡片管理',

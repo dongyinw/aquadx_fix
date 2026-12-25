@@ -373,6 +373,34 @@ export const NAME_REVIEW = {
   adminReject: (id: number, reason: string): Promise<NameRequestAdmin> => post('/api/v2/admin/name-review/reject', { id, reason }),
 }
 
+/** An item an admin gives away; only tickets have an amount above 1. */
+export interface GrantItem { kind: number; id: number; amount: number; name: string | null; alreadyOwned?: boolean }
+export interface Collectable { kind: number; id: number; name: string; genre: string; version: string; condition: string }
+export interface RedeemCode {
+  id: number; code: string; note: string; maxUses: number; usedCount: number; expiresAt: number | null
+  enabled: boolean; createdAt: number; createdBy: string | null; items: GrantItem[]
+}
+export interface RedeemHistoryEntry { id: number; code: string | null; createdAt: number; items: GrantItem[] }
+export interface RedeemLogEntry extends RedeemHistoryEntry { auId: number; username: string | null; admin: string | null; note: string }
+export interface GrantOutcome { username: string; success: boolean; message?: string; items?: GrantItem[] }
+interface Paged<T> { rows: T[]; total: number; pages: number }
+const grantItems = (items: GrantItem[]) => items.map(({ kind, id, amount }) => ({ kind, id, amount }))
+export const REDEEM = {
+  use: (code: string): Promise<{ items: GrantItem[] }> => post('/api/v2/user/redeem/use', { code }),
+  history: (): Promise<RedeemHistoryEntry[]> => post('/api/v2/user/redeem/history'),
+  collectables: (kind: number, query: string): Promise<{ total: number, items: Collectable[] }> =>
+    post('/api/v2/admin/redeem/collectables', { kind, query }),
+  create: (request: { items: GrantItem[], count: number, maxUses: number, expiresAt: number | null, note: string }): Promise<RedeemCode[]> =>
+    post('/api/v2/admin/redeem/create', {}, { json: { ...request, items: grantItems(request.items) } }),
+  grant: (request: { items: GrantItem[], usernames: string[], note: string }): Promise<GrantOutcome[]> =>
+    post('/api/v2/admin/redeem/grant', {}, { json: { ...request, items: grantItems(request.items) } }),
+  list: (query: string, page: number): Promise<Paged<RedeemCode>> => post('/api/v2/admin/redeem/list', { query, page }),
+  setEnabled: (ids: number[], enabled: boolean) => post('/api/v2/admin/redeem/set-enabled', { ids: ids.join(","), enabled }),
+  remove: (ids: number[]) => post('/api/v2/admin/redeem/delete', { ids: ids.join(",") }),
+  logs: (codeId: number | null, username: string, page: number): Promise<Paged<RedeemLogEntry>> =>
+    post('/api/v2/admin/redeem/logs', { ...(codeId ? { codeId } : {}), username, page }),
+}
+
 export const FEATURES = {
   list: (): Promise<Record<string, boolean>> => post('/api/v2/switches/list'),
   adminList: (): Promise<FeatureSwitch[]> => post('/api/v2/admin/switches/list'),

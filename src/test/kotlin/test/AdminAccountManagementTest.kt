@@ -18,6 +18,7 @@ import icu.samnyan.aqua.sega.general.dao.CardRepository
 import icu.samnyan.aqua.sega.general.model.Card
 import icu.samnyan.aqua.sega.general.model.CardStatus
 import icu.samnyan.aqua.sega.general.service.CardService
+import icu.samnyan.aqua.sega.maimai2.Mai2Collectables
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
 import icu.samnyan.aqua.sega.ongeki.OgkUserDataRepo
 import icu.samnyan.aqua.sega.ongeki.OngekiRepos
@@ -65,7 +66,7 @@ private class AdminFixture(
     val api = AdminApi(
         jwt, users, cards, mock(UserKeychipRepo::class.java),
         mock(KeychipSessionRepo::class.java), mai2, chu3,
-        ongeki, accountDeletion, userServices, resets,
+        ongeki, accountDeletion, userServices, resets, mock(Mai2Collectables::class.java),
     )
 
     init {

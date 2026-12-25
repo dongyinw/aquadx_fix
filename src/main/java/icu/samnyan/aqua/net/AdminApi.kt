@@ -11,10 +11,10 @@ import icu.samnyan.aqua.sega.allnet.UserKeychip
 import icu.samnyan.aqua.sega.allnet.UserKeychipRepo
 import icu.samnyan.aqua.sega.general.dao.CardRepository
 import icu.samnyan.aqua.sega.general.model.Card
+import icu.samnyan.aqua.sega.maimai2.Mai2Collectables
+import icu.samnyan.aqua.sega.maimai2.Mai2Grant
 import icu.samnyan.aqua.sega.maimai2.model.Mai2Repos
-import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2ItemKind
 import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserDetail
-import icu.samnyan.aqua.sega.maimai2.model.userdata.Mai2UserItem
 import icu.samnyan.aqua.sega.chusan.model.Chu3Repos
 import icu.samnyan.aqua.sega.chusan.model.userdata.Chu3UserData
 import icu.samnyan.aqua.sega.ongeki.OngekiRepos
@@ -53,6 +53,7 @@ class AdminApi(
     val accountDeletion: AccountDeletionService,
     val userServices: AquaUserServices,
     val resetPasswordRepo: ResetPasswordRepo,
+    val collectables: Mai2Collectables,
 ) {
     @PersistenceContext
     lateinit var em: EntityManager
@@ -672,19 +673,10 @@ class AdminApi(
         return mapOf("success" to true, "stock" to stock)
     }
 
+    /** Returns how many the player has now. */
     private fun grantMai2Item(data: Mai2UserDetail, itemKind: Int, itemId: Int, amount: Int): Int {
-        if (Mai2ItemKind.ALL[itemKind] == null) 400 - "Invalid item kind"
-        if (itemId < 0 || amount <= 0 || amount > 1_000_000) 400 - "Invalid item grant"
-        val item = mai2.userItem.findByUserAndItemKindAndItemId(data, itemKind, itemId)
-            ?: Mai2UserItem().apply {
-                user = data
-                this.itemKind = itemKind
-                this.itemId = itemId
-            }
-        item.stock += amount
-        item.isValid = true
-        mai2.userItem.save(item)
-        return item.stock
+        collectables.grant(data, Mai2Grant.clean(listOf(Mai2Grant(itemKind, itemId, amount))))
+        return mai2.userItem.findByUserAndItemKindAndItemId(data, itemKind, itemId)?.stock ?: 1
     }
 
     @Transactional
