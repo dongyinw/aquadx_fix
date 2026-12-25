@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte"
   import Icon from "../ui/Icon.svelte"
   import UserMenu from "./UserMenu.svelte"
   import { t } from "../../libs/i18n"
@@ -13,7 +14,58 @@
   export let items: NavItem[]
   /** Auth pages only show the brand, notice bell (if any), and theme toggle. */
   export let minimal = false
+
+  const GAP = 4
+  let available = 0
+  let rulerWidth = 0
+  let ruler: HTMLDivElement | undefined
+  let shown: NavItem[] = items
+  let hidden: NavItem[] = []
+  let open = false
+  let more: HTMLDivElement | undefined
+  let moreButton: HTMLButtonElement | undefined
+
+  /** Moves the last entries into the "more" menu until the rest fits. Pinned entries stay. */
+  function fit(items: NavItem[], available: number) {
+    const widths = ruler ? [...ruler.children].map(child => child.getBoundingClientRect().width + GAP) : []
+    // Not laid out: the small-screen layout uses the tab bar instead.
+    if (!available || widths.length !== items.length + 1) return new Set<NavItem>()
+    const out = new Set<NavItem>()
+    let used = widths.slice(0, -1).reduce((sum, width) => sum + width, 0) - GAP
+    if (used <= available) return out
+    used += widths[items.length]
+    for (let i = items.length - 1; i >= 0 && used > available; i--) {
+      if (items[i].pinned) continue
+      out.add(items[i])
+      used -= widths[i]
+    }
+    return out
+  }
+
+  async function layout(items: NavItem[], available: number, _rulerWidth: number) {
+    // The ruler has to show the new entries before it is read.
+    await tick()
+    const out = fit(items, available)
+    shown = items.filter(item => !out.has(item))
+    hidden = items.filter(item => out.has(item))
+    if (!hidden.length) open = false
+  }
+  $: void layout(items, available, rulerWidth)
+  $: $currentLocation, open = false
+
+  function onWindowClick(e: MouseEvent) {
+    if (open && !more?.contains(e.target as Node)) open = false
+  }
+
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape" && open) {
+      open = false
+      moreButton?.focus()
+    }
+  }
 </script>
+
+<svelte:window on:click={onWindowClick} on:keydown={onKeydown} />
 
 <header class="app-header">
   <div class="inner">
@@ -25,14 +77,36 @@
     </a>
 
     {#if !minimal}
-      <nav class="primary-nav" aria-label={t("navigation.main")}>
-        {#each items as item (item.href)}
+      <nav class="primary-nav" aria-label={t("navigation.main")} bind:clientWidth={available}>
+        <!-- Never shown: tells how wide each entry is, whether or not it currently fits. -->
+        <div class="measure" aria-hidden="true" bind:this={ruler} bind:clientWidth={rulerWidth}>
+          {#each items as item (item.href)}<span class="entry active"><Icon icon={item.icon} /><span>{item.label}</span></span>{/each}
+          <span class="entry active"><Icon icon="solar:hamburger-menu-bold-duotone" /><span>{t("navigation.more")}</span></span>
+        </div>
+        {#each shown as item (item.href)}
           {@const active = isActive($currentLocation, item)}
-          <a href={item.href} class:active aria-current={active ? "page" : undefined}>
+          <a class="entry" href={item.href} class:active aria-current={active ? "page" : undefined}>
             <Icon icon={item.icon} />
             <span>{item.label}</span>
           </a>
         {/each}
+        {#if hidden.length}
+          <div class="more" bind:this={more}>
+            <button class="entry" class:active={hidden.some(item => isActive($currentLocation, item))} type="button" bind:this={moreButton}
+                    aria-expanded={open} aria-controls="more-menu" on:click={() => open = !open}>
+              <Icon icon="solar:hamburger-menu-bold-duotone" />
+              <span>{t("navigation.more")}</span>
+            </button>
+            {#if open}
+              <div id="more-menu" class="more-menu">
+                {#each hidden as item (item.href)}
+                  {@const active = isActive($currentLocation, item)}
+                  <a class="entry" href={item.href} class:active aria-current={active ? "page" : undefined}><Icon icon={item.icon} /><span>{item.label}</span></a>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
       </nav>
     {/if}
 
@@ -145,14 +219,11 @@
     display: flex
     align-items: center
     gap: 4px
+    position: relative
+    flex: 1
     min-width: 0
-    overflow-x: auto
-    scrollbar-width: none
 
-    &::-webkit-scrollbar
-      display: none
-
-    a
+    .entry
       position: relative
       display: inline-flex
       align-items: center
@@ -161,6 +232,8 @@
       padding: 7px 12px
       border: 1px solid transparent
       border-radius: var(--radius-sm)
+      background: none
+      box-shadow: none
       color: var(--text-2)
       font-size: 0.88rem
       font-weight: 500
@@ -191,6 +264,35 @@
         :global(svg)
           color: var(--primary)
           opacity: 1
+
+  .measure
+    position: absolute
+    display: flex
+    width: max-content
+    height: 0
+    overflow: hidden
+    visibility: hidden
+    pointer-events: none
+
+  .more
+    position: relative
+    flex: 0 0 auto
+
+  .more-menu
+    position: absolute
+    top: calc(100% + 10px)
+    right: 0
+    z-index: 60
+    display: grid
+    gap: 4px
+    min-width: 170px
+    padding: 8px
+    border: 1px solid var(--border-strong)
+    border-radius: var(--radius-lg)
+    background: var(--surface-solid, var(--glass-strong))
+    backdrop-filter: blur(26px) saturate(1.5)
+    -webkit-backdrop-filter: blur(26px) saturate(1.5)
+    box-shadow: var(--shadow-lg)
 
   .actions
     display: flex

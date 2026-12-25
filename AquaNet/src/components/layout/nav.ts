@@ -8,6 +8,8 @@ export interface NavItem {
   icon: string
   /** Path prefixes that mark this item as the current section. */
   match: string[]
+  /** Stays in the header when others have to move into the "more" menu. */
+  pinned?: boolean
 }
 
 export function primaryNav(me: MikuNetUser | undefined, playedMai: boolean, recentGame: string, hasTournament = false, claimEnabled = true, annualOpen = false, redeemEnabled = true): NavItem[] {
@@ -25,7 +27,7 @@ export function primaryNav(me: MikuNetUser | undefined, playedMai: boolean, rece
     playedMai && claimEnabled && { href: "/claim", label: t("navigation.claim"), icon: "solar:hand-money-bold-duotone", match: ["/claim"] },
     playedMai && redeemEnabled && { href: "/redeem", label: t("navigation.redeem"), icon: "solar:gift-bold-duotone", match: ["/redeem"] },
     playedMai && { href: "/pictures", label: t("navigation.photos"), icon: "solar:gallery-bold-duotone", match: ["/pictures"] },
-    !!me?.isAdmin && { href: "/admin", label: t("navigation.admin"), icon: "solar:shield-user-bold-duotone", match: ["/admin"] },
+    !!me?.isAdmin && { href: "/admin", label: t("navigation.admin"), icon: "solar:shield-user-bold-duotone", match: ["/admin"], pinned: true },
   ]
   return items.filter(Boolean) as NavItem[]
 }
